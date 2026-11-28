@@ -1,0 +1,58 @@
+name: Release Windows preview
+on:
+  push:
+    branches: [codex/release-3.5.0]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install runtime
+        working-directory: src
+        run: |
+          npm ci
+          node node_modules/electron/install.js
+      - name: Check release source
+        run: |
+          node tools/verify/public-content.js
+          node tools/verify/html-check.js
+          node --test tests/tur16/team-builder.test.js tests/tur6/server-manager.test.js tests/tur6/memory-auto.test.js tests/tur11/integrations.test.js tests/tur13/oauth.test.js tests/tur14/presets.test.js tests/tur14/public-content.test.js tests/tur2/team-activity.test.js tests/c11-ui-contract.test.js tests/t04-ipc.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install setup compiler
+        run: choco install nsis --yes --no-progress
+      - name: Build portable and setup
+        run: |
+          node tools/package.js --zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/verify/package-freshness.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/build-setup.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content src/package.json | ConvertFrom-Json).version
+          $tag = "v$version-preview"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Release tag already exists" }
+          gh release create $tag "dist/Keyvotion-Console-Setup-$version-x64.exe" "dist/Keyvotion-Console-win32-x64-v$version.zip" "dist/SHA256SUMS.txt" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "Keyvotion Console $version Preview" --notes-file docs/preview-release.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keyvotion-windows-setup
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt

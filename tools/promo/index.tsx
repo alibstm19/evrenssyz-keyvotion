@@ -1,23 +1,26 @@
 import React from 'react';
 import { AbsoluteFill, Composition, interpolate, registerRoot, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-const frames = 336;
+const frames = 192;
 const colors = { bg: '#0a1114', soft: '#9baeb2', ink: '#eff8f7', accent: '#80e7cc', line: '#304349', panel: '#142126' };
 const beats = [
   { title: 'Ekibini kur.', detail: 'Bir proje tanımıyla rolleri belirle.', tag: 'EKİP', rows: [['Lider', 'Planı hazırlar'], ['Mimar', 'Yapıyı kurar'], ['Test', 'Sonucu doğrular']] },
   { title: 'İşi takip et.', detail: 'Görevleri ve son eylemleri tek yerde gör.', tag: 'PANO', rows: [['Planlandı', 'İçerik taslağı'], ['Devam ediyor', 'Arayüz düzeni'], ['Tamamlandı', 'İlk taslak']] },
-  { title: 'Lider’e yaz.', detail: 'İlerlemeyi sor, engelleri birlikte çöz.', tag: 'SOHBET', rows: [['Sen', 'Sıradaki adım ne?'], ['Lider', 'Taslak hazır.'], ['Lider', 'Şimdi test ediyoruz.']] }
+  { title: 'Lider’e yaz.', detail: 'İlerlemeyi sor, engelleri birlikte çöz.', tag: 'SOHBET', rows: [['Sen', 'Sıradaki adım ne?'], ['Lider', 'Taslak hazır.'], ['Lider', 'Şimdi test ediyoruz.']] },
+  { title: 'Bağlamı gör.', detail: 'Kayıtları ve ortak etiketleri incele.', tag: 'HAFIZA', rows: [['Tercih', 'Kullanıcının seçimi'], ['Karar', 'Ekibin ortak yönü'], ['Bağlam', 'İlişkili kayıtlar']] },
+  { title: 'Araçlarını bağla.', detail: 'Bir hizmet seç, adımları izle ve test et.', tag: 'BAĞLANTILAR', rows: [['Hizmet seç', 'İhtiyacına uygun aracı bul'], ['Onayla', 'Hesabını güvenle bağla'], ['Test et', 'Erişimi doğrula']] }
+
 ];
 
-function Film() {
+function Film({ scene = -1 }: { scene?: number }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const index = Math.min(2, Math.floor(frame / 112));
-  const local = frame - index * 112;
+  const index = scene >= 0 ? scene : Math.min(2, Math.floor(frame / 64));
+  const local = scene >= 0 ? frame % 96 : frame - index * 64;
   const beat = beats[index];
   const entrance = spring({ frame: local, fps, config: { damping: 22, stiffness: 90 } });
-  const opacity = interpolate(local, [0, 12, 100, 111], [0, 1, 1, index === 2 ? 1 : 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  return <AbsoluteFill style={{ background: colors.bg, color: colors.ink, fontFamily: 'Inter, Segoe UI, sans-serif', overflow: 'hidden' }}>
+  const opacity = interpolate(local, [0, 10, 57, 63], [0, 1, 1, scene >= 0 || index === 2 ? 1 : 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  return <AbsoluteFill style={{ background: colors.bg, color: colors.ink, fontFamily: 'Inter, Segoe UI, sans-serif', overflow: 'hidden', width: 960, height: 540, transform: 'scale(1.5)', transformOrigin: 'top left' }}>
     <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 74% 50%, #133c3b 0%, #0c1b20 36%, #0a1114 75%)' }} />
     <AbsoluteFill style={{ opacity: .13, backgroundImage: 'linear-gradient(#71938e 1px, transparent 1px), linear-gradient(90deg, #71938e 1px, transparent 1px)', backgroundSize: '48px 48px', transform: `translateX(${-(frame % 48)}px) scale(1.09)`, maskImage: 'radial-gradient(ellipse at 75% 45%, black, transparent 72%)' }} />
     <div style={{ position: 'absolute', top: 45, left: 64, fontSize: 17, letterSpacing: 4, fontWeight: 700 }}>KEYVOTION <span style={{ color: colors.accent }}>CONSOLE</span></div>
@@ -44,4 +47,8 @@ function Film() {
   </AbsoluteFill>;
 }
 
-registerRoot(() => <Composition id="KeyvotionIntro" component={Film} durationInFrames={frames} fps={24} width={960} height={540} />);
+registerRoot(() => <>
+  <Composition id="KeyvotionIntro" component={Film} durationInFrames={frames} fps={24} width={1440} height={810} />
+  {[['team',0],['board',1],['memory',3],['connect',4]].map(([name,scene]) =>
+    <Composition key={name} id={String(name)} component={Film} defaultProps={{scene: Number(scene)}} durationInFrames={192} fps={24} width={1440} height={810} />)}
+</>);

@@ -1,3 +1,4 @@
+import { mountPromoFilms } from './promo.js';
 /* keyvotion-console · uygulama çekirdeği (Tur 2)
    Sahip: YM · Tek store, 6 ekran, komut paleti, bildirim merkezi, kadro yönetimi.
    Kurallar: inline style YOK (UI-06), sır renderer'a gelmez, tüm IPC çağrıları
@@ -123,7 +124,7 @@ const BOARD_COLS = [
  * `src/package.json` sürümüyle karşılaştırır. Sunucudan `appVersion` gelirse
  * (Yönetim → Hakkında) canlı değer bu sabitin önüne geçer.
  */
-const APP_VERSION_LABEL = 'v3.4.0';
+const APP_VERSION_LABEL = 'v3.5.0';
 
 const store = {
   screen: 'team',
@@ -7119,8 +7120,12 @@ function introVideo() {
     src: '../assets/keyvotion-intro.mp4',
     poster: '../assets/keyvotion-intro.jpg',
     controls: true,
+    autoplay: true,
+    muted: true,
+    loop: true,
+    'data-promo': '',
     playsinline: true,
-    preload: 'none',
+    preload: 'metadata',
     'aria-label': 'Keyvotion tanıtımı. Ekip kur, işi takip et, Lider’e yaz.'
   });
 }
@@ -7393,6 +7398,7 @@ async function onboardSave() {
 /* ---------------- açılış ---------------- */
 async function boot() {
   installCrashGuard();
+  mountPromoFilms();
   loadPrefs();
   bindControls();
   bindTur4();

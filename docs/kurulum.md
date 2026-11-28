@@ -1,6 +1,6 @@
 # Keyvotion Console — Kurulum ve Çalıştırma
 
-> Durum: **v3.4.0 yayına hazır** (2026-11-25). Bu belge çalıştırma adımlarını ve
+> Durum: **v3.5.0 deneme sürümü** (2026-11-29). Bu belge çalıştırma adımlarını ve
 > bağlantı gereksinimlerini anlatır. Mimari: `docs/architecture.md`,
 > sözleşme: `docs/console-api-contract.md`.
 

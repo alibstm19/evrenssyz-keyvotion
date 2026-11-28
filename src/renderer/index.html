@@ -265,7 +265,35 @@
 
     <!-- ---------- EKİP ---------- -->
     <section data-screen="team" aria-labelledby="screen-title">
+      <div class="kv-toolbar">
+        <div class="kv-toolbar__group">
+          <button class="kv-button kv-button--ghost" type="button" data-action="team-add">＋ Ajan ekle</button>
+          <button class="kv-button" type="button" data-action="team-auto">✨ Otomatik ekip kur</button>
+          <button class="kv-button kv-button--ghost" type="button" data-action="set-leader">⇄ Lider değiştir</button>
+          <button class="kv-button kv-button--ghost" type="button" data-action="team-refresh">↻ Yenile</button>
+          <button class="kv-button kv-button--ghost" type="button" data-action="product-intro">Tanıtımı izle</button>
+        </div>
+        <div class="kv-toolbar__group">
+          <input class="kv-input kv-input--search" type="search" placeholder="Seans / rol / model ara…" data-field="team-filter" aria-label="Ekip filtrele">
+          <div class="kv-segmented" data-field="team-filter-state" role="group" aria-label="Durum filtresi">
+            <button type="button" data-filter-state="all" aria-pressed="true">Tümü</button>
+            <button type="button" data-filter-state="busy" aria-pressed="false">Çalışan</button>
+            <button type="button" data-filter-state="idle" aria-pressed="false">Boşta</button>
+            <button type="button" data-filter-state="offline" aria-pressed="false">Çevrimdışı</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ---------- LİDER MASASI (T6-5): liderle konuş + ekibi izle ---------- -->
+      <div class="kv-promo-banner" data-promo-region>
+        <div class="kv-promo-banner__copy">
+          <h2>Projenden ekibine</h2>
+          <p class="kv-muted">Otomatik ekip kur ile proje tanımını gir. Önizlemeden sonra kadroyu kaydet.</p>
+          <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-promo-toggle aria-pressed="false">Tanıtımı duraklat</button>
+        </div>
+        <video class="kv-promo-banner__film" data-promo autoplay muted loop playsinline preload="metadata"
+          src="../assets/promo-team.mp4" poster="../assets/promo-team.jpg" aria-label="Projenden ekibine tanıtımı"></video>
+      </div>
       <div class="kv-desk">
         <section class="kv-panel kv-desk__main">
           <div class="kv-panel__header">
@@ -310,25 +338,6 @@
           </ul>
         </aside>
       </div>
-      <div class="kv-toolbar">
-        <div class="kv-toolbar__group">
-          <button class="kv-button" type="button" data-action="team-add">＋ Ajan ekle</button>
-          <button class="kv-button" type="button" data-action="team-auto">✨ Otomatik ekip kur</button>
-          <button class="kv-button kv-button--ghost" type="button" data-action="set-leader">⇄ Lider değiştir</button>
-          <button class="kv-button kv-button--ghost" type="button" data-action="team-refresh">↻ Yenile</button>
-          <button class="kv-button kv-button--ghost" type="button" data-action="product-intro">Tanıtımı izle</button>
-        </div>
-        <div class="kv-toolbar__group">
-          <input class="kv-input kv-input--search" type="search" placeholder="Seans / rol / model ara…" data-field="team-filter" aria-label="Ekip filtrele">
-          <div class="kv-segmented" data-field="team-filter-state" role="group" aria-label="Durum filtresi">
-            <button type="button" data-filter-state="all" aria-pressed="true">Tümü</button>
-            <button type="button" data-filter-state="busy" aria-pressed="false">Çalışan</button>
-            <button type="button" data-filter-state="idle" aria-pressed="false">Boşta</button>
-            <button type="button" data-filter-state="offline" aria-pressed="false">Çevrimdışı</button>
-          </div>
-        </div>
-      </div>
-
       <div class="kv-stats" data-team-stats>
         <div class="kv-stat"><span class="kv-stat__value" data-stat="sessions">0</span><span class="kv-stat__label">Seans</span></div>
         <div class="kv-stat"><span class="kv-stat__value" data-stat="busy">0</span><span class="kv-stat__label">Çalışan</span></div>
@@ -404,6 +413,15 @@
 
     <!-- ---------- GÖREV PANOSU ---------- -->
     <section data-screen="board" aria-labelledby="screen-title" hidden>
+      <div class="kv-promo-banner" data-promo-region>
+        <div class="kv-promo-banner__copy">
+          <h2>Görevler tek bakışta</h2>
+          <p class="kv-muted">Durum sütunlarından ilerlemeyi takip et. Bir görev seçerek ayrıntısını aç.</p>
+          <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-promo-toggle aria-pressed="false">Tanıtımı duraklat</button>
+        </div>
+        <video class="kv-promo-banner__film" data-promo autoplay muted loop playsinline preload="metadata"
+          src="../assets/promo-board.mp4" poster="../assets/promo-board.jpg" aria-label="Görevler tek bakışta tanıtımı"></video>
+      </div>
       <div class="kv-toolbar">
         <div class="kv-toolbar__group">
           <button class="kv-button" type="button" data-action="board-add">＋ Görev ekle</button>
@@ -881,6 +899,15 @@
 
     <!-- ---------- HAFIZA (T4-3) ---------- -->
     <section data-screen="memory" aria-labelledby="screen-title" hidden>
+      <div class="kv-promo-banner" data-promo-region>
+        <div class="kv-promo-banner__copy">
+          <h2>Ekibin ortak hafızası</h2>
+          <p class="kv-muted">Noktaları seç, ilişkileri incele ve sonraki göreve taşınacak bağlamı gör.</p>
+          <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-promo-toggle aria-pressed="false">Tanıtımı duraklat</button>
+        </div>
+        <video class="kv-promo-banner__film" data-promo autoplay muted loop playsinline preload="metadata"
+          src="../assets/promo-memory.mp4" poster="../assets/promo-memory.jpg" aria-label="Ekibin ortak hafızası tanıtımı"></video>
+      </div>
       <div class="kv-toolbar">
         <div class="kv-toolbar__group">
           <div class="kv-segmented" data-field="memory-scope" role="group" aria-label="Kapsam">
@@ -1783,6 +1810,15 @@
 
     <!-- ============ HAZIR BAĞLANTILAR (T-147, UI §15.9) ============ -->
     <section data-screen="connect" aria-labelledby="screen-title" hidden aria-hidden="true">
+      <div class="kv-promo-banner" data-promo-region>
+        <div class="kv-promo-banner__copy">
+          <h2>Araçlarını çalışma alanına bağla</h2>
+          <p class="kv-muted">Bir hizmet seç. Gereken bilgileri tamamla, bağlantıyı kur ve test et.</p>
+          <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-promo-toggle aria-pressed="false">Tanıtımı duraklat</button>
+        </div>
+        <video class="kv-promo-banner__film" data-promo autoplay muted loop playsinline preload="metadata"
+          src="../assets/promo-connect.mp4" poster="../assets/promo-connect.jpg" aria-label="Araçlarını çalışma alanına bağla tanıtımı"></video>
+      </div>
       <div class="kv-preset">
         <div class="kv-row kv-connect-management" aria-label="Bağlantı yönetimi">
           <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-action="connect-accounts">Bağlı hesaplar</button>
@@ -1886,7 +1922,7 @@
     <span class="kv-row"><i class="kv-dot" data-status-dot></i><span data-field="status-connection">bağlanıyor</span></span>
     <span class="kv-mono" data-field="status-sessions">0 seans</span>
     <span class="kv-mono" data-field="status-events">olay: 0</span>
-    <span class="kv-mono" data-field="status-version">v3.4.0</span>
+    <span class="kv-mono" data-field="status-version">v3.5.0</span>
   </footer>
 
   <!-- ============ KOMUT PALETİ ============ -->
