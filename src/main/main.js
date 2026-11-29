@@ -32,9 +32,11 @@ const { createPermissionsService } = require('./services/permissions');
 const { createBrowserService } = require('./services/browser');
 const { createChatService } = require('./services/chat');
 const { createRemoteService } = require('./services/remote');
+const { activateTeam } = require('./services/team-activation');
 const { createTeamBuilder } = require('./services/team-builder');
 /* --- Tur 6 --- */
 const { createGuideService } = require('./services/guide');
+const { createLocalEngine } = require('./services/local-engine');
 const { createServerManager } = require('./services/server-manager');
 const { createSummarizeService } = require('./services/summarize');
 const { createVoiceService } = require('./services/voice');
@@ -404,7 +406,8 @@ function createRuntime() {
     settings,
     audit,
     projectDir: getProjectDir(),
-    opencodeBin: resolveOpencodeBin()
+    opencodeBin: process.env.KEYVOTION_OPENCODE_BIN ? resolveOpencodeBin() : null,
+    localEngine: process.env.KEYVOTION_OPENCODE_BIN ? null : createLocalEngine({ baseDir, providers, getProjectDir })
   });
 
   /* Tarayici penceresi whenReady'de kurulur; ozet servisi gec baglanir. */
@@ -774,6 +777,14 @@ function registerChannels(runtime) {
     if (denied) return denied;
 
     const res = await runtime.teamBuilder.apply(payload || {});
+    if (res.ok) {
+      const connection = await runtime.serverManager.start();
+      if (!connection.ok || !connection.data?.connected) return fail(CODES.OFFLINE, 'Kadro kaydedildi ancak seans motoruna bağlanılamadı. Tekrar deneyebilirsin.');
+      const activated = await activateTeam({ roster, sessions, codes: res.data.codes });
+      if (!activated.ok) return activated;
+      res.data.activation = activated.data;
+      scheduleResync(runtime, 0);
+    }
     audit.append({
       op: CHANNELS.TEAM_APPLY,
       code: res.ok ? CODES.OK : res.error.code,
@@ -1928,17 +1939,18 @@ function watchServer(runtime) {
         return;
       }
       publishServerState(runtime, data);
-      if (serverAutoStartPaused || !data?.canStart || data.running || step >= DELAYS.length) return;
+      if (serverAutoStartPaused || !data?.canStart || (data.running && data.mode === 'ours')) return;
       const res = await runtime.serverManager.start();
       const after = res && res.ok && res.data ? res.data : data;
       publishServerState(runtime, after);
-      if (!(after && after.connected)) step += 1;
+      if (!(after && after.connected)) step = Math.min(step + 1, DELAYS.length - 1);
+      else { step = 0; if (after.mode === 'builtin') await activateTeam({ roster: runtime.roster, sessions: runtime.sessions }); eventsService?.stop(); startEvents(runtime); scheduleResync(runtime, 0); }
     } catch { /* sessiz: renderer ipucu gösterir */ }
   };
   const loop = async () => {
     await tick();
     if (!serverWatchTimer) return;
-    serverWatchTimer = setTimeout(loop, DELAYS[Math.min(step, DELAYS.length - 1)]);
+    serverWatchTimer = setTimeout(loop, step === 0 ? 5000 : DELAYS[Math.min(step, DELAYS.length - 1)]);
     serverWatchTimer.unref?.();
   };
   serverWatchTimer = setTimeout(loop, 0);

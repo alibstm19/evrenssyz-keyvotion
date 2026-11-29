@@ -1,7 +1,7 @@
 name: Release Windows preview
 on:
   push:
-    branches: [codex/release-3.5.0]
+    branches: [codex/release-3.5.0, codex/release-3.6.0]
   workflow_dispatch:
 
 permissions:
@@ -23,22 +23,32 @@ jobs:
         run: |
           npm ci
           node node_modules/electron/install.js
+      - name: Install executable branding tools
+        run: npm ci --prefix tools --ignore-scripts
       - name: Check release source
         run: |
           node tools/verify/public-content.js
           node tools/verify/html-check.js
-          node --test tests/tur16/team-builder.test.js tests/tur6/server-manager.test.js tests/tur6/memory-auto.test.js tests/tur11/integrations.test.js tests/tur13/oauth.test.js tests/tur14/presets.test.js tests/tur14/public-content.test.js tests/tur2/team-activity.test.js tests/c11-ui-contract.test.js tests/t04-ipc.test.js
+          node --test tests/tur16/local-engine.test.js tests/tur16/votion-desktop.test.js tests/tur6/guide.test.js tests/tur8/votion-actions.test.js tests/tur15/votion-capabilities.test.js tests/tur15/votion-single-voice.test.js tests/tur16/team-builder.test.js tests/tur6/server-manager.test.js tests/tur6/memory-auto.test.js tests/tur11/integrations.test.js tests/tur13/oauth.test.js tests/tur14/presets.test.js tests/tur14/public-content.test.js tests/tur2/team-activity.test.js tests/c11-ui-contract.test.js tests/t04-ipc.test.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise guide and Votion in Electron
+        run: node tools/verify/guide-votion-smoke.js
       - name: Install setup compiler
         run: choco install nsis --yes --no-progress
       - name: Build portable and setup
         run: |
           node tools/package.js --zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path 'dist/Keyvotion Console/Keyvotion Console.exe'))
+          if ($null -eq $icon) { throw "Executable icon missing" }
+          $icon.Dispose()
           node tools/verify/package-freshness.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tools/build-setup.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify installed shortcuts and uninstall
+        run: ./tools/verify/setup-smoke.ps1
       - name: Publish test release
         env:
           GH_TOKEN: ${{ github.token }}

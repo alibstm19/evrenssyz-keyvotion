@@ -1182,51 +1182,21 @@
 
     <!-- ---------- REHBER (T6-1): Votion'un anlattığı, atlanabilir kurulum ---------- -->
     <section data-screen="guide" aria-labelledby="screen-title" hidden>
-      <div class="kv-guide">
-        <div class="kv-guide__progress" role="progressbar" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" data-guide-progress>
-          <i data-guide-bar></i>
-        </div>
-
-        <div class="kv-guide__stage">
-          <div class="kv-guide__art" data-guide-art aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
-          </div>
-
-          <div class="kv-guide__body">
-            <div class="kv-guide__step" data-guide-step>
-              <h2 data-field="guide-title">Keyvotion Console’a hoş geldin</h2>
-              <p data-field="guide-body">Ben Votion. Bu konsol, Keyvotion ekibini tek pencerede çalıştırır.</p>
-              <div data-field="guide-extra"></div>
-            </div>
-            <div class="kv-guide__nav">
-              <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-action="guide-prev">Geri</button>
-              <button class="kv-button" type="button" data-action="guide-next">Devam</button>
-              <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-action="guide-speak" title="Votion bu adımı sesli anlatsın">Sesli dinle</button>
-              <span data-field="guide-counter">1 / 6</span>
-              <button class="kv-guide__skip" type="button" data-action="guide-skip">Atla, kendim keşfederim</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="kv-panel">
-        <div class="kv-panel__header"><span>Keyvotion’u tanı</span></div>
-        <div class="kv-panel__body">
-          <button type="button" class="kv-button kv-button--ghost" data-action="product-intro">Ürün tanıtımını izle</button>
-        </div>
-      </div>
-      <div class="kv-panel">
-          <div class="kv-panel__header"><span>Bu rehber ne işe yarar?</span></div>
-          <div class="kv-panel__body">
-            <ul class="kv-guide__checklist">
-              <li>DPAPI parolasının nerede saklandığını ve nasıl girileceğini gösterir.</li>
-              <li>Yerel sunucuyu başlatıp “çevrim dışı” durumunu nasıl düzelteceğini anlatır.</li>
-              <li>Telefondan eşleşme koduyla nasıl bağlanacağını adım adım söyler.</li>
-              <li>Hafıza, zihin haritası ve Votion’un nasıl kullanıldığını açıklar.</li>
-            </ul>
-            <p class="kv-muted kv-hint">İstediğin an atlayabilirsin; Ayarlar → Sistem → “Rehberi yeniden başlat” ile geri dönebilirsin.</p>
-          </div>
-        </div>
-      </div>
+      <div data-guide-center></div>
+      <details class="kv-guide kv-guide--setup">
+        <summary>Parça parça ilerlemek istiyorum · kurulum adımları</summary>
+        <div class="kv-guide__progress" role="progressbar" aria-label="Kurulum ilerlemesi" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" data-guide-progress><i data-guide-bar></i></div>
+        <div class="kv-guide__stage"><div class="kv-guide__body"><div class="kv-guide__step" data-guide-step>
+          <h2 data-field="guide-title">Keyvotion Console’a hoş geldin</h2>
+          <p data-field="guide-body"></p><div data-field="guide-extra"></div>
+        </div><div class="kv-guide__nav">
+          <button class="kv-button kv-button--ghost" type="button" data-action="guide-prev">Geri</button>
+          <button class="kv-button" type="button" data-action="guide-next">Devam</button>
+          <button class="kv-button kv-button--ghost" type="button" data-action="guide-speak">Sesli dinle</button>
+          <span data-field="guide-counter">1 / 6</span>
+          <button class="kv-guide__skip" type="button" data-action="guide-skip">Şimdilik bitir</button>
+        </div></div></div>
+      </details>
 
       <!-- T-153: ? düğmesiyle gelen ekrana özel yardım bölümü -->
       <div class="kv-panel">
@@ -1922,7 +1892,7 @@
     <span class="kv-row"><i class="kv-dot" data-status-dot></i><span data-field="status-connection">bağlanıyor</span></span>
     <span class="kv-mono" data-field="status-sessions">0 seans</span>
     <span class="kv-mono" data-field="status-events">olay: 0</span>
-    <span class="kv-mono" data-field="status-version">v3.5.0</span>
+    <span class="kv-mono" data-field="status-version">v3.6.0</span>
   </footer>
 
   <!-- ============ KOMUT PALETİ ============ -->
@@ -1935,17 +1905,18 @@
 
   <!-- ============ VOTION: Türkçe sesli asistan (T6-8) ============ -->
   <div class="kv-votion" data-votion-root>
-    <section class="kv-votion__panel" data-votion-panel hidden aria-label="Votion paneli">
+    <section class="kv-votion__panel" data-votion-panel hidden aria-label="Votion kişisel asistanı">
       <div class="kv-panel__header kv-votion__head">
         <div class="kv-row kv-votion__id">
           <span class="kv-votion__orb" data-votion-wave aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="kv-votion__name"><b>Votion</b><em>sesli asistan</em></span>
+          <span class="kv-votion__name"><b>Votion</b><em>kişisel asistan</em></span>
         </div>
         <div class="kv-row">
           <span class="kv-votion__state kv-mono" data-field="votion-state">hazır</span>
           <button class="kv-iconbtn kv-iconbtn--sm" type="button" data-action="votion-speak-toggle" aria-pressed="true" title="Sesli yanıtı aç/kapat" aria-label="Sesli yanıtı aç/kapat">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>
           </button>
+          <button class="kv-iconbtn kv-iconbtn--sm" type="button" data-action="votion-clear" title="Sohbeti temizle" aria-label="Sohbeti temizle">↺</button>
           <button class="kv-iconbtn kv-iconbtn--sm" type="button" data-action="votion-stop" title="Durdur" aria-label="Durdur">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
           </button>
@@ -1956,8 +1927,13 @@
       </div>
       <div class="kv-votion__log" data-votion-log aria-live="polite">
         <div class="kv-votion__row" data-who="votion">
-          <p class="kv-votion__text">Merhaba, ben Votion. Mikrofona basıp konuşabilir, yazabilir ya da “not defterini aç”, “ekran görüntüsü al”, “pano durumu” diyebilirsin.</p>
+          <p class="kv-votion__text">Birlikte ne yapalım? “İndirilenler klasörünü aç”, “bilgisayar bilgisi”, “ekibi göster” veya “Belgeler’de rapor ara” yazabilirsin. Yerel komutlar için model bağlantısı gerekmez.</p>
         </div>
+      </div>
+      <div class="kv-votion__modes" role="group" aria-label="Asistan kısayolları">
+        <button type="button" data-votion-mode="work" aria-pressed="true">Çalışma</button>
+        <button type="button" data-votion-mode="computer" aria-pressed="false">Bilgisayar</button>
+        <button type="button" data-votion-mode="explore" aria-pressed="false">Keşfet</button>
       </div>
       <div class="kv-votion__actions" data-votion-actions>
         <button type="button" class="kv-votion__chip" data-votion-act="screen">Ekranı gör</button>
@@ -1970,7 +1946,7 @@
         <button class="kv-votion__mic" type="button" data-action="votion-mic" aria-pressed="false" aria-label="Mikrofonla konuş" title="Konuşmak için bas">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
-        <input class="kv-input" type="text" data-field="votion-text" placeholder="Votion’a yaz ya da mikrofona bas…" autocomplete="off" aria-label="Votion sorusu">
+        <textarea class="kv-input" rows="2" maxlength="2000" data-field="votion-text" placeholder="Bir şey iste…" aria-label="Votion sorusu"></textarea>
         <button class="kv-button kv-button--sm" type="submit" data-action="votion-send">Gönder</button>
       </form>
       <p class="kv-muted kv-hint kv-votion__hint" data-field="votion-support">Ses desteği ölçülüyor…</p>

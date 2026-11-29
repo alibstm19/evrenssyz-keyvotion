@@ -35,7 +35,7 @@ function fmtNum(n) {
 /* ------------------------------------------------------------------ sağ panel */
 
 function applyRail() {
-  const root = $('[data-rail]');
+  const root = $('aside[data-rail]');
   if (!root) return;
   root.dataset.railState = t8.rail.open ? 'open' : 'closed';
   document.documentElement.dataset.rail = t8.rail.open ? 'on' : 'off';
@@ -447,9 +447,24 @@ function votionShowShot(shot) {
 }
 
 /** Votion beyaz liste eylemlerini yürütür: {kind, app?, root?}. */
-async function runVotionAction(action) {
+export async function runVotionAction(action) {
   if (!action || !ctx.KV || !ctx.KV.votion) return;
   const call = (payload) => ctx.call(ctx.KV.votion.act, { ...payload, confirmToken: ctx.makeConfirmToken() });
+  if (action.kind === 'navigate') {
+    const screens = ['team', 'board', 'memory', 'guide', 'providers', 'settings', 'remote', 'files', 'reports', 'projects', 'connect'];
+    if (screens.includes(action.screen)) { ctx.go(action.screen); votionSay('İlgili ekranı açtım.'); }
+    return;
+  }
+  if (action.kind === 'tour') { openTour(); return; }
+  if (['openFolder', 'searchFiles', 'openSettings', 'openUrl', 'systemInfo'].includes(action.kind)) {
+    const res = await call({ action: action.kind, root: action.root, query: action.query, setting: action.setting, url: action.url });
+    if (!res.ok) { votionSay(`İşlem tamamlanamadı: ${res.error?.message || 'Bilinmeyen hata'}`); return; }
+    const d = res.data;
+    if (action.kind === 'systemInfo') votionSay(`${d.cpu} · ${d.cores} işlemci iş parçacığı. RAM ${d.memoryGB} GB, şu an boş ${d.freeMemoryGB} GB. Sistem ${d.platform} ${d.release}, ${d.architecture}. Çalışma süresi ${d.uptimeMinutes} dakika.`);
+    else if (action.kind === 'searchFiles') votionSay(d.results.length ? `${d.label}: ${d.results.map(r => r.relative).join('\n')}${d.truncated ? '\nArama sınırına ulaşıldı; daha dar bir adla tekrar dene.' : ''}` : `${d.label} içinde bu adla dosya bulamadım.${d.truncated ? ' Arama sınırlı klasör derinliğinde yapıldı.' : ''}`);
+    else votionSay(`${d.label || d.host} açıldı.`);
+    return;
+  }
   if (action.kind === 'screenshot') {
     const res = await call({ action: 'screenshot' });
     if (res.ok) {
@@ -481,7 +496,7 @@ async function votionAct(kind) {
     const res = await call({ action: 'screenshot' });
     if (res.ok) {
       votionShowShot(res.data);
-      votionSay(`Ekranı okudum: ${res.data.width}×${res.data.height}. İstersen bir bölümü inceleyeyim.`);
+      votionSay(`Ekran görüntüsünü aldım: ${res.data.width}×${res.data.height}. Görüntü aşağıda; bu işlem görsel içerik analizi yapmaz.`);
     } else {
       votionSay(`Ekranı okuyamadım: ${(res.error && res.error.message) || 'bilinmeyen hata'}`);
     }
@@ -526,14 +541,17 @@ async function votionAct(kind) {
 
 let tourApi = null;
 
-function openTour() {
+export function openTour(steps) {
   if (!tourApi) {
     tourApi = createTour({
       go: (screen) => ctx.go(screen),
       speak: (text) => { if (typeof ctx.votionSay === 'function') ctx.votionSay(text); }
     });
   }
-  tourApi.open(0);
+  const panel = document.querySelector('[data-votion-panel]');
+  if (panel) panel.hidden = true;
+  document.querySelector('[data-votion-fab]')?.setAttribute('aria-expanded', 'false');
+  tourApi.open(0, steps);
 }
 
 /* ==========================================================================
@@ -1295,6 +1313,7 @@ export function initTur8(context) {
 
   /* Tur 9: Votion'un beyaz liste eylemlerini renderer tarafında yürüten köprü. */
   ctx.votionRun = runVotionAction;
+  ctx.openTour = openTour;
   ctx.votionShowShot = votionShowShot;
 
   const prefs = (ctx.store && ctx.store.prefs) || {};

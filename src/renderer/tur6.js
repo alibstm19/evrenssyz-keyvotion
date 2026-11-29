@@ -2,6 +2,7 @@
    sunucu durumu, sayfa özeti ve otomatik hafıza çıkarımı.
    Sahip: LDR · Bağımlılık yok · Ağ yok (her şey IPC köprüsünden). */
 
+import { mountGuideCenter } from './guide-center.js';
 import { createVotion } from './votion.js';
 import { renderMindMap } from './mindmap.js';
 
@@ -182,6 +183,18 @@ function guideSpeak() {
 
 /* ------------------------------------------------------------------- Votion */
 
+function renderVotionShortcuts(mode) {
+  const shortcuts = {
+    work: [['Pano özeti', 'pano durumu'], ['Ekibim', 'ekip ne yapıyor'], ['Son raporlar', 'son raporlar'], ['Lider brifingi', 'lider ne dedi']],
+    computer: [['İndirilenler', 'indirilenler klasörünü aç'], ['Hesap makinesi', 'hesap makinesini aç'], ['Bilgisayar bilgisi', 'bilgisayar bilgisi'], ['Wi-Fi ayarları', 'wifi ayarlarını aç']],
+    explore: [['Yetenekler', 'neler yapabilirsin'], ['Ekran görüntüsü', 'ekran görüntüsü al'], ['Rehber', 'rehberi aç'], ['Hafıza', 'hafızayı aç']]
+  };
+  const host = $('[data-votion-actions]');
+  if (!host) return;
+  $$('[data-votion-mode]').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.votionMode === mode)));
+  host.replaceChildren(...(shortcuts[mode] || shortcuts.work).map(([text, question]) => ctx.el('button', { type: 'button', class: 'kv-votion__chip', text, 'data-votion-example': question })));
+}
+
 function votionRow({ who, text, error, transcript, engine, model }) {
   const log = $('[data-votion-log]');
   if (!log) return;
@@ -229,6 +242,7 @@ function openVotion(open) {
   if (!panel) return;
   panel.hidden = !open;
   if (fab) fab.setAttribute('aria-expanded', String(open));
+  if (!open) t6.votion?.cancel();
   if (open) {
     const input = $('[data-field="votion-text"]');
     if (input) input.focus();
@@ -357,7 +371,7 @@ async function refreshServer(force) {
   setField('server-latency', d.latencyMs != null ? `${d.latencyMs} ms` : '—');
 
   const hint = d.connected
-    ? `${d.url} · ${d.mode === 'ours' ? 'konsol başlattı' : 'dış süreç'}${d.version ? ` · v${d.version}` : ''}`
+    ? `${d.url} · ${d.mode === 'builtin' ? 'Keyvotion yerel motoru · sohbet ve planlama' : d.mode === 'ours' ? 'konsol başlattı' : 'dış süreç'}${d.version ? ` · v${d.version}` : ''}`
     : (d.hint || (d.error === 'E_OFFLINE' ? 'Süreç kapalı. “Başlat” ile açın.' : (d.error || 'bilinmiyor')));
   setField('server-hint', hint);
 
@@ -630,7 +644,7 @@ function renderDeskRoster() {
   const rows = ctx.store.sessions || [];
   setField('desk-roster-count', String(rows.length));
   if (!rows.length) {
-    root.append(ctx.el('p', { class: 'kv-empty', text: 'Ekip listesi boş — sunucu bağlı değil.' }));
+    root.append(ctx.el('p', { class: 'kv-empty', text: ctx.store.connection === 'connected' ? 'Henüz ekip yok. Üstteki Otomatik ekip kur ile başlayabilirsin.' : 'Ekip listesi alınamadı; bağlantı yeniden kuruluyor.' }));
     return;
   }
   for (const s of rows) {
@@ -761,6 +775,7 @@ export async function autoCapture(text, source, role) {
 export function tur6Screen(screen) {
   if (!ctx) return;
   if (screen === 'guide') {
+    mountGuideCenter(ctx);
     loadGuide(true);
     stopServerPoll();
   } else if (screen === 'memory') {
@@ -805,6 +820,10 @@ export function initTur6(context) {
     const t = e.target.closest('[data-guide-step-index]');
     if (t) { t6.guide.step = Number(t.dataset.guideStepIndex); renderGuide(); return; }
 
+    const mode = e.target.closest('[data-votion-mode]');
+    if (mode) { renderVotionShortcuts(mode.dataset.votionMode); return; }
+    const example = e.target.closest('[data-votion-example]');
+    if (example) { if (t6.votion) t6.votion.ask(example.dataset.votionExample); return; }
     const fab = e.target.closest('[data-votion-fab]');
     if (fab) {
       const panel = $('[data-votion-panel]');
@@ -813,6 +832,14 @@ export function initTur6(context) {
     }
   });
 
+  document.addEventListener('keydown', (event) => {
+    const panel = $('[data-votion-panel]');
+    if (event.key === 'Escape' && panel && !panel.hidden && !event.defaultPrevented) { openVotion(false); $('[data-votion-fab]')?.focus(); }
+  });
+  $('[data-field="votion-text"]')?.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); votionAskFromInput(); }
+  });
+  renderVotionShortcuts('work');
   /* --- Votion formu --- */
   const form = $('[data-votion-form]');
   if (form) {
@@ -911,6 +938,11 @@ export async function tur6Action(action) {
     case 'mind-refresh': await refreshGraph(); return true;
     case 'desk-send': await deskSend(); return true;
     case 'votion-open': openVotion(true); return true;
+    case 'votion-clear':
+      t6.votion?.cancel(); t6.votion?.patchHistory([]);
+      $('[data-votion-log]')?.replaceChildren();
+      votionRow({ who: 'votion', text: 'Yeni bir başlangıç. Ne yapmamı istersin?' });
+      return true;
     case 'votion-close': openVotion(false); return true;
     case 'votion-send': votionAskFromInput(); return true;
     case 'votion-mic': {
@@ -969,6 +1001,7 @@ export function tur6VotionSay(text) {
   if (!value) return false;
   openVotion(true);
   votionRow({ who: 'votion', text: value });
+  if (t6.votion) t6.votion.patchHistory([...t6.votion.getHistory(), { role: 'assistant', content: value }]);
   if (t6.votion) t6.votion.speak(value);
   return true;
 }

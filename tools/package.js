@@ -1,10 +1,10 @@
 'use strict';
 /**
- * Keyvotion Console — zero-dependency packager.
+ * Keyvotion Console — portable packager with build-only Windows resource branding.
  *
  * Copies the local Electron runtime + application sources into
  * `dist/Keyvotion Console/`, renames the executable, and (optionally)
- * produces a ZIP. Only Node standard library is used.
+ * produces a ZIP. Application runtime uses no new dependency; rcedit is used only while building the Windows executable.
  *
  * Usage:
  *   node tools/package.js              # build dist/Keyvotion Console
@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const { pathToFileURL } = require('node:url');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 
@@ -61,7 +62,7 @@ function sourceFiles(root, directory) {
   });
 }
 
-function build() {
+async function build() {
   const electronDist = path.join(SRC, 'node_modules', 'electron', 'dist');
   if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
     throw new Error('Electron runtime not found: src/node_modules/electron/dist. Run "npm ci" in src first.');
@@ -81,6 +82,12 @@ function build() {
   const exeDst = path.join(OUT, EXE_NAME);
   fs.renameSync(exeSrc, exeDst);
   log('renamed executable ->', EXE_NAME);
+  if (process.platform !== 'win32') throw new Error('Windows packaging must run on Windows so the executable icon is embedded.');
+  const { rcedit } = await import(pathToFileURL(path.join(__dirname, 'node_modules', 'rcedit', 'lib', 'index.js')).href);
+  await rcedit(exeDst, { icon: path.join(SRC, 'assets', 'icon.ico'),
+    'file-version': VERSION, 'product-version': VERSION,
+    'version-string': { ProductName: 'Keyvotion Console', FileDescription: 'Keyvotion Console', CompanyName: 'Keyvotion', OriginalFilename: EXE_NAME } });
+  log('embedded Keyvotion executable icon and product identity');
 
   const appDir = path.join(OUT, 'resources', 'app');
   log('copy application sources -> resources/app');
@@ -247,7 +254,7 @@ function writeChecksums(files) {
 }
 
 (async () => {
-  const result = build();
+  const result = await build();
   const report = { at: new Date().toISOString(), version: VERSION, exe: path.relative(ROOT, result.exe), screens: result.screens, sizeBytes: result.size };
   if (args.has('--verify')) report.verify = await verify(result.exe);
   if (args.has('--zip') || args.has('--verify')) {

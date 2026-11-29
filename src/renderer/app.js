@@ -5,7 +5,7 @@ import { mountPromoFilms } from './promo.js';
    zarf ({ok,data}|{ok,error}) üzerinden ve savunmalı (köprü yoksa demo/çevrimdışı). */
 
 import { initTur6, tur6Screen, tur6Action, tur6Boot, autoCapture, tur6DeskRefresh, tur6VotionSay, tur6VotionPrefill } from './tur6.js';
-import { initTur8, tur8Screen, tur8Action, tur8Boot, tur8FilesLocalAccessChanged } from './tur8.js';
+import { initTur8, tur8Screen, tur8Action, tur8Boot, tur8FilesLocalAccessChanged, runVotionAction, openTour } from './tur8.js';
 
 import { addTeamActivity, teamTasks } from './team-activity.js';
 
@@ -124,7 +124,7 @@ const BOARD_COLS = [
  * `src/package.json` sürümüyle karşılaştırır. Sunucudan `appVersion` gelirse
  * (Yönetim → Hakkında) canlı değer bu sabitin önüne geçer.
  */
-const APP_VERSION_LABEL = 'v3.5.0';
+const APP_VERSION_LABEL = 'v3.6.0';
 
 const store = {
   screen: 'team',
@@ -527,7 +527,7 @@ const SCREEN_META = {
   remote: { title: 'Uzaktan Erişim', sub: 'telefondan kontrol · aynı ağ · eşleşme kodu' },
   reports: { title: 'Rapor Merkezi', sub: 'ajan raporları · durum dağılımı · ayrıntı' },
   settings: { title: 'Ayarlar', sub: 'bağlantı · sunucu · görünüm · sistem · kadro' },
-  guide: { title: 'Rehber', sub: 'Votion anlatır · istediğiniz an atlayabilirsiniz' },
+  guide: { title: 'Rehber', sub: 'hedef seç · adımları öğren · ekranda dene' },
   teams: { title: 'Ekipler', sub: 'aynı anda çok ekip · ayrı lider · ayrı bütçe' },
   plans: { title: 'Planlar', sub: 'plan · not · zamanlanmış görev' },
   files: { title: 'Dosyalar', sub: 'proje dosyaları · salt okuma · bağlam seçimi' },
@@ -954,7 +954,9 @@ function renderTeam() {
     const filtered = Boolean(store.filters.team.trim()) || store.filters.teamState !== 'all';
     root.append(filtered
       ? emptyState('Filtreye uyan seans yok.', 'Filtreyi temizle', clearTeamFilter)
-      : emptyState('Seans verisi henüz yok — Ayarlar → Bağlantı.', 'Bağlantı ayarlarını aç', () => go('settings')));
+      : store.connection === 'connected'
+        ? emptyState('İlk ekibini oluşturalım. Hedefini anlat, kadroyu birlikte hazırlayalım.', 'Otomatik ekip kur', openTeamAuto)
+        : emptyState('Bağlantı yeniden kuruluyor. Seans verileri bağlantı gelince yenilenecek.', 'Bağlantı durumunu gör', () => go('settings')));
   }
 
   for (const s of cards) {
@@ -2092,7 +2094,7 @@ function openTeamAdd() {
 
   modal({
     title: 'Ajan ekle',
-    sub: 'Yeni bir OpenCode seansı açılır ve kadroya eklenir. Bir rol kodundan tek aktif seans olur.',
+    sub: 'Yeni bir ajan seansı açılır ve kadroya eklenir. Bir rol kodundan tek aktif seans olur.',
     body: [
       el('div', { class: 'kv-field' }, [el('label', { text: 'Rol' }), role]),
       el('div', { class: 'kv-field' }, [el('label', { text: 'Kod' }), code, codeError]),
@@ -2149,7 +2151,7 @@ function openTeamAuto() {
   desc.addEventListener('input', invalidate);
   size.addEventListener('change', invalidate);
   const applyBtn = el('button', {
-    class: 'kv-button', type: 'button', text: 'Kadroya kaydet', disabled: true,
+    class: 'kv-button', type: 'button', text: 'Ekibi kur ve hazırla', disabled: true,
     onclick: async () => {
       if (!planned) return;
       applyBtn.disabled = true;
@@ -2158,7 +2160,7 @@ function openTeamAuto() {
         confirmToken: makeConfirmToken()
       });
       if (r.ok) {
-        notify('Kadro kaydedildi', `${(r.data.applied || []).length} rol kaydedildi. Canlı seanslar bu işlemle başlatılmaz.`, 'success');
+        notify('Ekip hazır', `${r.data.activation?.ready || 0} ajan seansı bağlandı. Liderle konuşmaya başlayabilirsin.`, 'success');
         closeModal();
         refreshTeam();
       } else {
@@ -2695,7 +2697,7 @@ function bindEvents() {
       /* 1) Bağlantı durumu: yerel göstergeyi gerçek duruma çek. */
       if (kind === 'connection' || name === 'connection.state') {
         const state = evt.state || (evt.data && evt.data.state) || '';
-        if (state) setConnection(mapConnectionState(state), 'sunucu olayı');
+        if (state) setConnection(mapConnectionState(state));
         return;
       }
 
@@ -7164,7 +7166,7 @@ function onboardPaint() {
     for (const [label, description] of [
       ['Bağlantı kurmadan gez', 'Ekip ekranını, görev panosunu ve yerel planlamayı incele. API anahtarı gerekmez.'],
       ['Model bağla', 'Lider ile sohbet etmek için bir sağlayıcı veya bilgisayarında çalışan bir model seç.'],
-      ['OpenCode', 'Canlı ajan seansları için Ayarlar içinden yerel OpenCode sunucusunu başlat veya mevcut sunucuya bağlan.']
+      ['Yerel motor hazır', 'Seans motoru otomatik açılır. Ekip üyelerini oluşturabilir, model bağladıktan sonra sohbet ve planlama yapabilirsin.']
     ]) choices.append(el('dt', { text: label }), el('dd', { text: description }));
     body.append(introVideo(), choices);
     actions.append(...onboardFooter([
@@ -7403,6 +7405,8 @@ async function boot() {
   bindControls();
   bindTur4();
   initTur6({
+    votionRun: (action) => runVotionAction(action),
+    openTour: (steps) => openTour(steps),
     KV,
     call,
     el,

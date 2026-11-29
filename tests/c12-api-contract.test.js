@@ -132,8 +132,8 @@ test('API A1 (API-01): outbound / inbound / served kümeleri sözleşmeyle tam e
   const expectedServed = contractSets.served;
   assert.strictEqual(expectedOutbound.length, 3,
     `API-01 tablosu tam 3 outbound modül demeli; sözleşmeden ${expectedOutbound.length} çıktı`);
-  assert.strictEqual(expectedInbound.length, 2,
-    `API-01 tablosu tam 2 inbound modül demeli (remote.js + integrations.js); sözleşmeden ${expectedInbound.length} çıktı`);
+  assert.strictEqual(expectedInbound.length, 3,
+    `API-01 tablosu tam 3 inbound modül demeli (remote.js + oauth.js + local-engine.js); sözleşmeden ${expectedInbound.length} çıktı`);
   assert.strictEqual(expectedServed.length, 1,
     `API-01 tablosu tam 1 served sayfa demeli; sözleşmeden ${expectedServed.length} çıktı`);
 
@@ -216,7 +216,7 @@ test('API A1 (API-01): outbound / inbound / served kümeleri sözleşmeyle tam e
    * dedektör takma adı yakalar (yanlış yeşil geri gelemez). */
   assert.strictEqual(expectedOutbound.length, 3, 'Negatif kilit: outbound kümesi 3 elemanlı olmalı');
   assert.strictEqual(outbound.length, 3, 'Negatif kilit: ölçülen outbound kümesi 3 elemanlı olmalı');
-  assert.strictEqual(inbound.length, 2, 'Negatif kilit: inbound kümesi 2 elemanlı olmalı (remote.js + integrations.js)');
+  assert.strictEqual(inbound.length, 3, 'Negatif kilit: inbound kümesi 3 elemanlı olmalı (remote.js + oauth.js + local-engine.js)');
   assert.strictEqual(served.length, 1, 'Negatif kilit: served kümesi 1 elemanlı olmalı');
 
   const appJs = path.join('renderer', 'app.js');

@@ -27,13 +27,13 @@ const STEPS = Object.freeze([
   {
     id: 'provider',
     title: 'Model bağlantısını kur',
-    body: 'Sağlayıcılar ekranından bir API anahtarı ekleyin. Anahtar DPAPI ile şifrelenir (secrets.bin / keys.bin), diske asla düz metin yazılmaz. Birden çok anahtar eklerseniz 429/kota hatasında otomatik geçiş yapılır.',
+    body: 'Sağlayıcılar ekranından bir API anahtarı ekleyin. Anahtar işletim sisteminin güvenli kasasında saklanır; sohbete yazmana gerek yok. Birden çok anahtar eklerseniz 429/kota hatasında otomatik geçiş yapılır.',
     art: 'key'
   },
   {
     id: 'server',
     title: 'Yerel sunucu',
-    body: 'Ekip seansları yerel OpenCode sunucusundan okunur. Sunucu kapalıysa konsol çevrim dışı görünür — bu bir hata değil, dürüst durumdur. Bağlantı kartından başlatıp durdurabilirsiniz.',
+    body: 'Keyvotion yerel motoru uygulama açıldığında kendiliğinden başlar. Sohbet ve ekip seanslarını yönetir; model yanıtı için kendi sağlayıcını bağlamalısın. Durumu Ayarlar’da ölçebilir, istersen motoru durdurabilirsin. Harici OpenCode bağlantısı ayrı bir seçenektir.',
     art: 'server'
   },
   {
@@ -45,7 +45,7 @@ const STEPS = Object.freeze([
   {
     id: 'memory',
     title: 'Hafıza ve zihin haritası',
-    body: 'Her işten sonra çıkarımlar hafızaya kendiliğinden yazılır. Hafıza ekranındaki zihin haritasında her nokta bir kayıttır; üzerine gelince kısa özeti görünür. Böylece ajan yeni göreve başlarken tüm geçmişi okumak zorunda kalmaz.',
+    body: 'Önemli kararları ve çıkarımları hafızaya kaydet. Desteklenen iş akışları ayrıca otomatik kayıt ekleyebilir. Hafıza ekranındaki zihin haritasında her nokta bir kayıttır; üzerine gelince kısa özeti görünür. Böylece ajan yeni göreve başlarken tüm geçmişi okumak zorunda kalmaz.',
     art: 'brain'
   },
   {

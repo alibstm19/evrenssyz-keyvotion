@@ -34,7 +34,7 @@ const STEPS = [
   {
     id: 'rail',
     screen: 'team',
-    target: '[data-rail]',
+    target: 'aside[data-rail]',
     title: 'Sağ panel: boşluk değil, çalışma alanı',
     body: 'Liderle konuşma, son sonuçlar ve seçili projenin token dağılımı burada. Üst şeritten açıp kapatabilirsin.',
     place: 'left'
@@ -231,15 +231,11 @@ export function createTour({ go, speak } = {}) {
     const root = $(ROOT_SEL);
     if (!root) return false;
     if (Array.isArray(steps) && steps.length) tour.steps = steps;
-    else if (!tour.steps.length) tour.steps = STEPS;
+    else tour.steps = STEPS;
     root.hidden = false;
     document.documentElement.dataset.tourActive = 'on';
     tour.active = true;
     goStep(clamp(index, 0, tour.steps.length - 1));
-    if (typeof speak === 'function') {
-      const step = tour.steps[tour.index];
-      if (step) speak(`${step.title}. ${step.body}`);
-    }
     return true;
   }
 

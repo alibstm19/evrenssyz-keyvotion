@@ -19,6 +19,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { CODES, ok, fail } = require('../../shared/errors');
 
@@ -34,15 +35,27 @@ const APPS = Object.freeze({
   charmap: { file: 'charmap.exe', label: 'Karakter Eşlem' }
 });
 
+const WINDOWS_SETTINGS = Object.freeze({
+  wifi: { uri: 'ms-settings:network-wifi', label: 'Wi-Fi ayarları' },
+  bluetooth: { uri: 'ms-settings:bluetooth', label: 'Bluetooth ayarları' },
+  sound: { uri: 'ms-settings:sound', label: 'Ses ayarları' },
+  display: { uri: 'ms-settings:display', label: 'Ekran ayarları' },
+  storage: { uri: 'ms-settings:storagesense', label: 'Depolama ayarları' },
+  updates: { uri: 'ms-settings:windowsupdate', label: 'Windows Update' },
+  microphone: { uri: 'ms-settings:privacy-microphone', label: 'Mikrofon izinleri' },
+  notifications: { uri: 'ms-settings:notifications', label: 'Bildirim ayarları' }
+});
+
 const MAX_ENTRIES = 200;
 const MAX_LOG = 400;
 
 function isInside(root, target) {
   if (!root || !target) return false;
-  const r = path.resolve(root).toLowerCase().replace(/[\\/]+$/, '');
-  const t = path.resolve(target).toLowerCase();
-  if (t === r) return false;
-  return t.startsWith(`${r}${path.sep}`);
+  const api = /^[A-Za-z]:[\\/]/.test(root) || String(root).startsWith('\\\\') ? path.win32 : path;
+  const r = api.resolve(root).replace(/[\\/]+$/, '');
+  const t = api.resolve(target);
+  const relative = api.relative(r, t);
+  return Boolean(relative) && relative !== '..' && !relative.startsWith('..' + api.sep) && !api.isAbsolute(relative);
 }
 
 /**
@@ -166,7 +179,7 @@ function createVotionActions(options) {
     const root = roots().find((r) => r.id === rootId);
     if (!root) return fail(CODES.BAD_REQUEST, 'Bilinmeyen klasör.', { detail: { roots: roots().map((r) => r.id) } });
     const dir = p.path ? path.resolve(p.path) : path.resolve(root.dir);
-    if (!isInside(root.dir, dir) && dir !== path.resolve(root.dir)) {
+    if ((!isInside(root.dir, dir) && dir !== path.resolve(root.dir)) || !canonicalInside(root.dir, dir, true)) {
       return fail(CODES.FORBIDDEN, 'Bu klasör izinli kökün dışında.');
     }
     try {
@@ -263,11 +276,86 @@ function createVotionActions(options) {
     return ok({ path: file, width: size.width, height: size.height, dataUrl: image.toDataURL(), at: new Date().toISOString() });
   }
 
+  function canonicalInside(root, target, allowRoot = false) {
+    try {
+      const realRoot = fs.realpathSync(root);
+      const realTarget = fs.realpathSync(target);
+      return (allowRoot && realRoot === realTarget) || isInside(realRoot, realTarget);
+    } catch { return false; }
+  }
+
+  async function openFolder(input) {
+    const root = roots().find(r => r.id === String(input.root || 'project'));
+    if (!root || !fs.existsSync(root.dir)) return fail(CODES.NOT_FOUND, 'Klasör bulunamadı.');
+    if (!shellApi?.openPath) return fail(CODES.INTERNAL, 'Dosya Gezgini kullanılamıyor.');
+    try {
+      const error = await shellApi.openPath(root.dir);
+      if (error) return fail(CODES.INTERNAL, 'Klasör açılamadı.');
+      record({ action: 'openFolder', target: root.id, ok: true });
+      return ok({ label: root.label, opened: true });
+    } catch { return fail(CODES.INTERNAL, 'Klasör açılamadı.'); }
+  }
+
+  function searchFiles(input) {
+    const root = roots().find(r => r.id === String(input.root || 'project'));
+    const query = String(input.query || '').trim();
+    if (!root || query.length < 2 || query.length > 100) return fail(CODES.BAD_REQUEST, 'Klasör ve en az iki harflik bir arama gerekli.');
+    const results = []; const queue = [{ dir: root.dir, depth: 0 }]; let visited = 0;
+    const norm = value => value.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    while (queue.length && visited < 2500 && results.length < 50) {
+      const item = queue.shift();
+      if (!canonicalInside(root.dir, item.dir, true)) continue;
+      let entries;
+      try { entries = fs.readdirSync(item.dir, { withFileTypes: true }); } catch { continue; }
+      for (const entry of entries) {
+        if (++visited > 2500 || results.length >= 50) break;
+        if (entry.isSymbolicLink() || entry.name.startsWith('.') || ['node_modules', '$RECYCLE.BIN'].includes(entry.name)) continue;
+        const full = path.join(item.dir, entry.name);
+        if (norm(entry.name).includes(norm(query))) results.push({ name: entry.name, relative: path.relative(root.dir, full), dir: entry.isDirectory() });
+        if (entry.isDirectory() && item.depth < 4) queue.push({ dir: full, depth: item.depth + 1 });
+      }
+    }
+    record({ action: 'searchFiles', target: root.id, ok: true });
+    return ok({ label: root.label, results, scanned: visited, truncated: queue.length > 0 || visited >= 2500 || results.length >= 50 });
+  }
+
+  async function openSettings(input) {
+    const setting = WINDOWS_SETTINGS[String(input.setting || '')];
+    if (!setting) return fail(CODES.FORBIDDEN, 'Bilinmeyen ayar sayfası.');
+    if (process.platform !== 'win32' && !options.allowPlatformTest) return fail(CODES.FORBIDDEN, 'Bu işlem Windows gerektirir.');
+    try {
+      await shellApi.openExternal(setting.uri);
+      record({ action: 'openSettings', target: input.setting, ok: true });
+      return ok({ label: setting.label, opened: true });
+    } catch { return fail(CODES.INTERNAL, 'Ayar sayfası açılamadı.'); }
+  }
+
+  async function openUrl(input) {
+    let url;
+    try { url = new URL(String(input.url || '')); } catch { return fail(CODES.BAD_REQUEST, 'Geçerli bir web adresi gerekli.'); }
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.href.length > 2048) return fail(CODES.FORBIDDEN, 'Yalnız http/https web adresleri açılabilir.');
+    try {
+      await shellApi.openExternal(url.href);
+      record({ action: 'openUrl', target: url.hostname, ok: true });
+      return ok({ host: url.hostname, opened: true });
+    } catch { return fail(CODES.INTERNAL, 'Web adresi açılamadı.'); }
+  }
+
+  function systemInfo() {
+    const cpus = os.cpus();
+    return ok({ platform: process.platform, release: os.release(), architecture: os.arch(), cpu: cpus[0]?.model || 'Bilinmiyor', cores: cpus.length, memoryGB: Math.round(os.totalmem() / 1073741824), freeMemoryGB: Math.round(os.freemem() / 1073741824), uptimeMinutes: Math.round(os.uptime() / 60) });
+  }
+
   async function run(input) {
     const p = input || {};
     const action = String(p.action || '');
     switch (action) {
       case 'list': return list(p);
+      case 'openFolder': return openFolder(p);
+      case 'searchFiles': return searchFiles(p);
+      case 'openSettings': return openSettings(p);
+      case 'openUrl': return openUrl(p);
+      case 'systemInfo': return systemInfo();
       case 'openApp': return openApp(p);
       case 'listFiles': return listFiles(p);
       case 'move': return move(p);
@@ -317,9 +405,10 @@ function createVotionActions(options) {
   return {
     run, list, listApps, listFiles, move, trash, screenshot, openApp, recentLog, roots,
     CONFIRM_ACTIONS,
+    openFolder, searchFiles, openSettings, openUrl, systemInfo,
     grants: grantsApi,
     exec
   };
 }
 
-module.exports = { createVotionActions, APPS, isInside };
+module.exports = { createVotionActions, APPS, WINDOWS_SETTINGS, isInside };

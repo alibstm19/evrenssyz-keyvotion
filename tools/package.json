@@ -1,0 +1,7 @@
+{
+  "name": "keyvotion-build-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-only Windows executable branding; never shipped with the app",
+  "devDependencies": { "rcedit": "5.0.2" }
+}

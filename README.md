@@ -86,7 +86,7 @@ sunucu için API anahtarı bile gerekmez:
 | **İçeriğe atla** | İlk Tab, 23 ekranlık menüyü atlayıp içeriğe odaklanan bir bağlantı gösterir |
 | **Markdown olarak kopyala** | Tek tıkla konuşmayı (roller, hatalar, üst veri) yapıştırmaya hazır Markdown'a çevirir |
 | **Uzaktan** | Aynı Wi-Fi'daki telefondan konsolu yönetin (yalnız özel ağlar) |
-| **Yerel sunucu** | İsteğe bağlı OpenCode sunucu yöneticisi; gerçek port ve `/api/info` yoklaması |
+| **Yerel sunucu** | Paketli Keyvotion seans motoru otomatik açılır; sohbet ve planlama sağlar. Harici OpenCode ayrı seçenektir. |
 | **Denetim** | Her yazma `{ op, capabilityId, status }` olarak kaydedilir — asla sır değil |
 | **İlk kurulum** | Üç adımlı karşılama: sağlayıcı → bağlantı → model; atlanabilir ve kalıcı |
 | **Yerel dosyalar** | Projeniz için salt-okunur gezgin; açık izinle tüm bilgisayar (sırlar hariç) |
@@ -242,3 +242,9 @@ kuralları ve dört kapı isteğe bağlı değildir. Lütfen
 ## Lisans
 
 [MIT](LICENSE) © 2026 Keyvotion · EVREN SSYZ için geliştirildi.
+
+## 3.6 Preview
+
+12 konulu etkileşimli rehber, genişletilmiş Votion masaüstü komutları, otomatik yerel motor ve ikonlu Windows kurulum sihirbazı. [Sürüm notları ve sınırlar](docs/preview-release.md). Windows paketleme öncesi `npm ci --prefix tools` ile yalnız derlemede kullanılan ikon aracını kurun.
+
+Yerel Keyvotion motoru OpenCode’un otonom kodlama araçlarının yerine geçmez; model yanıtları için sağlayıcı bağlantısı gerekir.

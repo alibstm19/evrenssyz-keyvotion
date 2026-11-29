@@ -248,3 +248,70 @@ article.kv-card[data-state="idle"],
   min-width: 34px;
   justify-content: center;
 }
+
+/* Final layout rules shared by all themes: controls must retain readable labels. */
+:root .kv-button { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.kv-row { flex-wrap: wrap; }
+.kv-row > .kv-input { min-width: 140px; flex: 1 1 180px; }
+[data-audit-block="b1"] > .kv-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); align-items: end; gap: 12px; }
+[data-audit-block="b1"] .kv-field { min-width: 0; }
+[data-audit-block="b1"] .kv-input { width: 100%; min-width: 0; }
+[data-screen="guide"] { container-type: inline-size; }
+.kv-learn__hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 28px; border: 1px solid var(--kv-border); border-radius: 18px; background: linear-gradient(120deg, color-mix(in srgb, var(--kv-accent) 12%, var(--kv-bg-elev-1)), var(--kv-bg)); }
+.kv-learn__hero h1 { font-size: clamp(24px, 3vw, 38px); letter-spacing: -.035em; margin: 8px 0 12px; }
+.kv-learn__hero p { color: var(--kv-fg-muted); max-width: 60ch; line-height: 1.7; }
+.kv-learn__eyebrow { font-size: 11px; letter-spacing: .12em; color: var(--kv-accent); font-weight: 700; }
+[data-guide-center] > .kv-input { margin: 20px 0 12px; width: 100%; min-height: 46px; }
+.kv-learn__filters, .kv-learn__buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.kv-learn__filters [aria-pressed="true"] { background: var(--kv-bg-elev-2); border-color: var(--kv-accent); }
+.kv-learn__workspace { display: grid; grid-template-columns: minmax(200px, .7fr) minmax(0, 1.6fr); gap: 24px; margin-top: 20px; align-items: start; }
+.kv-learn__list { display: grid; gap: 8px; }
+.kv-learn__topic { border: 1px solid var(--kv-border); border-radius: 12px; padding: 15px; background: var(--kv-bg-elev-1); color: var(--kv-fg-muted); text-align: left; line-height: 1.5; cursor: pointer; font: inherit; }
+.kv-learn__topic:hover, .kv-learn__topic[aria-pressed="true"] { color: var(--kv-fg); border-color: var(--kv-accent); background: var(--kv-bg-elev-2); }
+.kv-learn__detail { padding: 28px; border: 1px solid var(--kv-border); border-radius: 16px; background: var(--kv-bg-elev-1); }
+.kv-learn__detail h2 { font-size: 25px; line-height: 1.3; margin: 12px 0; }
+.kv-learn__detail p { line-height: 1.8; color: var(--kv-fg-muted); }
+.kv-learn__steps { padding-left: 24px; margin: 24px 0; }
+.kv-learn__steps li { padding: 0 0 18px 8px; line-height: 1.8; }
+.kv-learn__steps li::marker { color: var(--kv-accent); font-weight: 700; }
+.kv-learn__result { border-left: 3px solid var(--kv-accent); padding: 12px 18px; margin-bottom: 24px; background: var(--kv-bg-elev-2); border-radius: 0 10px 10px 0; }
+.kv-learn__result p { margin-bottom: 0; }
+.kv-learn__trouble { margin-top: 24px; border-top: 1px solid var(--kv-border); padding-top: 18px; }
+.kv-learn__trouble summary { cursor: pointer; line-height: 1.6; }
+.kv-guide--setup { margin: 28px 0; border: 1px solid var(--kv-border); border-radius: 16px; padding: 20px; display: block; }
+.kv-guide--setup > summary { cursor: pointer; font-weight: 600; padding: 4px; }
+.kv-guide--setup .kv-guide__stage { display: block; min-height: 0; padding: 20px 0 0; border: 0; background: transparent; }
+.kv-guide--setup .kv-guide__body { padding: 0; }
+.kv-guide--setup .kv-guide__nav { flex-wrap: wrap; gap: 12px; }
+@container (max-width: 700px) { .kv-learn__workspace { grid-template-columns: 1fr; } .kv-learn__list { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); } .kv-learn__detail { padding: 20px; } }
+:root .kv-votion { z-index: 75; }
+:root .kv-votion__panel { width: min(560px, calc(100vw - 32px)); height: min(690px, calc(100dvh - 120px)); max-height: calc(100dvh - 120px); gap: 0; background: var(--kv-bg-elev-1); border-radius: 20px; box-shadow: 0 24px 90px #0006; }
+:root .kv-votion__head { flex: 0 0 auto; padding: 18px; gap: 12px; }
+:root .kv-votion__head > .kv-row { flex-wrap: nowrap; gap: 6px; }
+:root .kv-votion__log { flex: 1 1 0; min-height: 80px; padding: 20px; gap: 16px; overscroll-behavior: contain; }
+:root .kv-votion__row { max-width: 96%; padding: 14px 16px; }
+:root .kv-votion__text { font-size: 14px; line-height: 1.75; }
+.kv-votion__modes { display: flex; flex: 0 0 auto; gap: 4px; padding: 10px 16px 0; border-top: 1px solid var(--kv-border); }
+.kv-votion__modes button { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--kv-fg-muted); cursor: pointer; font: inherit; font-size: 12px; }
+.kv-votion__modes [aria-pressed="true"] { color: var(--kv-fg); background: var(--kv-bg-elev-2); }
+:root .kv-votion__actions { flex: 0 0 auto; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border: 0; }
+:root .kv-votion__chip { white-space: nowrap; padding: 8px 12px; font-size: 12px; }
+:root .kv-votion__composer { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: end; flex: 0 0 auto; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--kv-border); }
+:root .kv-votion__composer textarea { min-width: 0; width: 100%; min-height: 76px; max-height: 150px; resize: vertical; line-height: 1.6; padding: 12px; }
+:root .kv-votion__composer .kv-button { min-width: 76px; min-height: 40px; padding: 10px; }
+:root .kv-votion__mic { width: 40px; height: 40px; }
+:root .kv-votion__hint { flex: 0 0 auto; margin: 0; padding: 10px 18px; line-height: 1.6; font-size: 11px; border-top: 1px solid var(--kv-border); }
+@media (max-height: 720px) { :root .kv-votion__panel { height: calc(100dvh - 90px); max-height: calc(100dvh - 90px); } :root .kv-votion__log { padding: 12px 18px; } :root .kv-votion__head { padding: 12px 18px; } }
+@media (prefers-reduced-motion: reduce) { .kv-learn__topic { transition: none; } }
+/* The workspace fills its grid column; team conversations must not reserve a full page. */
+:root .kv-main { width: auto; max-width: none; min-width: 0; }
+:root [data-screen="team"] .kv-desk { height: auto; min-height: 0; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); }
+:root .kv-desk__main { min-height: 0; }
+:root .kv-desk__stream { min-height: 120px; max-height: 310px; }
+:root .kv-desk__roster { max-height: 230px; }
+:root .kv-team-activity { max-height: 140px; overflow-y: auto; }
+:root .kv-desk__composer { grid-template-columns: minmax(0, 1fr) auto; }
+:root .kv-desk__composer textarea { width: 100%; min-width: 0; }
+:root .kv-desk__composer .kv-button { min-width: 88px; }
+:root [data-screen="team"] .kv-promo-banner { margin-bottom: 16px; }
+@media (max-width: 1100px) { :root [data-screen="team"] .kv-desk { grid-template-columns: 1fr; } }

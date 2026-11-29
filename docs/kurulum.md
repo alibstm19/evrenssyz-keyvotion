@@ -1,8 +1,14 @@
 # Keyvotion Console — Kurulum ve Çalıştırma
 
-> Durum: **v3.5.0 deneme sürümü** (2026-11-29). Bu belge çalıştırma adımlarını ve
+> Durum: **v3.6.0 deneme sürümü** (2026-11-29). Bu belge çalıştırma adımlarını ve
 > bağlantı gereksinimlerini anlatır. Mimari: `docs/architecture.md`,
 > sözleşme: `docs/console-api-contract.md`.
+
+## Kullanıcı için hızlı kurulum
+
+GitHub Releases’tan `Keyvotion-Console-Setup-3.6.0-x64.exe` dosyasını indir ve sihirbazı tamamla. Node.js veya ayrı OpenCode kurulumu gerekmez. Keyvotion ikonlu masaüstü kısayolunu aç. Yerel seans motoru kendiliğinden bağlanır. Rehberden hedef seçebilir, bir proje açabilir ve ekibini oluşturabilirsin. Model yanıtları için Sağlayıcılar’dan kendi bağlantını ekle.
+
+Aşağıdaki Node/npm adımları yalnız kaynak koddan çalıştıracak geliştiriciler içindir.
 
 ## 1. Ön koşullar
 
@@ -37,34 +43,13 @@ npm.cmd start
 
 Pencere 3 saniye içinde açılır. Başlıkta **Keyvotion Console**, sağ üstte bağlantı durumu rozeti görünür.
 
-## 4. OpenCode bağlantısı (zorunlu)
+## 4. Otomatik yerel motor ve harici sunucu
 
-Console, çalışan bir OpenCode sunucusuna bağlanır ve **her uç kimlik doğrulama ister**
-(`/api/info` dahil). Yönetilen sunucunun parolası diske yazılmadığı için kullanıcıdan istenir.
+Paketli Keyvotion motoru seans, sohbet ve planlama işlemlerini sağlar. Başlangıçta yalnız loopback adresinde açılır. Rastgele erişim parolası bellekte üretilir; kullanıcı parola girmez. Yerel port doluysa uygun bir port seçilir. Bağlantı gözcüsü hata halinde aralıklı yeniden dener. Ayarlar’daki Durdur işlemi otomatik başlatmayı uygulama oturumu boyunca askıya alır; Başlat ile yeniden açabilirsin.
 
-**Önerilen işletim düzeni (K1 §4.2 / karar D2):**
+Bu motor OpenCode’un otonom dosya/kabuk araçlarını uygulamaz. Harici uyumlu OpenCode 2.2 motoru kullanmak isteyen geliştiriciler `KEYVOTION_OPENCODE_BIN` ile çalıştırılabilir dosyayı seçebilir. Uzak sunucu seçildiyse o sunucunun adresi ve kimlik doğrulaması kullanıcıya aittir. Harici bağlantıda `E_SECRET_MISSING` kayıtlı parola olmadığı anlamına gelir. Farklı OpenCode API sürümleri uyumlu olmayabilir.
 
-1. OpenChamber'i bilinen bir parolayla başlat:
-   ```powershell
-   $env:OPENCODE_PASSWORD = "<güçlü-parola>"
-   ```
-2. Console'u aynı ortam değişkeniyle aç:
-   ```powershell
-   $env:OPENCODE_PASSWORD = "<güçlü-parola>"
-   cd src; npm.cmd start
-   ```
-3. Console parolayı ileride DPAPI (`safeStorage`) ile `secrets.bin`'de saklayacak (T-016+).
-
-### Bağlantı durumları
-
-| Rozet | Anlam | Ne yapmalı |
-|---|---|---|
-| Bağlı | `/api/info` → 200 | — |
-| Yetkisiz | 401 — parola yanlış | Parolayı kontrol et |
-| Parola gerekli | `OPENCODE_PASSWORD` tanımsız | Ortam değişkenini ayarla |
-| Erişilemez | Sunucu kapalı / port yanlış | OpenChamber açık mı? Port doğru mu? |
-
-Varsayılan adres: `http://127.0.0.1:51764` (K1 §4.1 keşif sırası).
+Yerel motora bağlı olmak model sağlayıcısının anahtarının veya kotasının geçerli olduğunu göstermez. Model hatalarını Sağlayıcılar’dan test et. Telefon bağlantısı Uzaktan bölümünden ayrıca açılır.
 
 ## 5. Proje kapsamı
 

@@ -202,7 +202,7 @@ function createHttpClient(deps) {
       if (version && !version.startsWith('2.')) {
         return fail(CODES.VERSION, undefined, { detail: null });
       }
-      return ok({ version, connected: true });
+      return ok({ version, connected: true, engine: typeof res.data?.engine === 'string' ? res.data.engine : 'opencode' });
     },
 
     /**

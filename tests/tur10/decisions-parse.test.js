@@ -30,6 +30,7 @@ function serviceFor(projectDir) {
 }
 
 function makeFixtureDir(suffix) {
+  fs.mkdirSync(path.join(ROOT, 'work'), { recursive: true });
   const dir = fs.mkdtempSync(path.join(ROOT, 'work', `t093-${suffix}-`));
   fs.mkdirSync(path.join(dir, '.team', 'log'), { recursive: true });
   return dir;

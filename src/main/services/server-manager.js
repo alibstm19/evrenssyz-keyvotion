@@ -18,6 +18,7 @@
 
 const net = require('node:net');
 const path = require('node:path');
+const { randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { CODES, ok, fail } = require('../../shared/errors');
 
@@ -68,6 +69,7 @@ function createServerManager(options) {
   const settings = options.settings;
   const audit = options.audit || { append() {} };
   const opencodeBin = options.opencodeBin || null;
+  const localEngine = options.localEngine || null;
 
   /** Bizim baslattigimiz surec (yalniz bu sureci durdururuz — yabanci surece dokunmayiz). */
   let child = null;
@@ -80,7 +82,7 @@ function createServerManager(options) {
 
   function target() {
     const cfg = settings && settings.connection ? settings.connection() : null;
-    return parseTarget(cfg && cfg.serverURL);
+    return parseTarget(cfg && (cfg.serverURL || cfg.baseUrl));
   }
 
   function password() {
@@ -106,7 +108,8 @@ function createServerManager(options) {
     const pwd = password();
 
     const base = {
-      mode: open ? (childAlive() ? 'ours' : 'external') : 'stopped',
+      mode: open ? (localEngine?.isRunning() ? 'builtin' : childAlive() ? 'ours' : 'external') : 'stopped',
+      engine: localEngine?.isRunning() ? 'keyvotion-local' : 'opencode',
       running: open,
       port: t.port,
       host: t.host,
@@ -114,7 +117,7 @@ function createServerManager(options) {
       pid: childAlive() ? child.pid : null,
       startedAt,
       hasPassword: Boolean(pwd),
-      canStart: Boolean(opencodeBin) && isLocalTarget(t.host),
+      canStart: Boolean(opencodeBin || localEngine) && isLocalTarget(t.host),
       opencodeBin,
       checkedAt: new Date().toISOString(),
       error: lastError
@@ -179,6 +182,28 @@ function createServerManager(options) {
     return ok(lastCheck);
   }
 
+  async function startBuiltin(t, port) {
+    if (localEngine.isRunning()) await localEngine.stop();
+    try {
+      const pwd = randomBytes(32).toString('base64url');
+      const result = await localEngine.start({ port, host: t.host, password: pwd });
+      const url = `http://${t.host === '::1' ? '[::1]' : t.host}:${result.port}`;
+      if (url !== t.url) {
+        const saved = settings.set({ serverURL: url });
+        if (!saved.ok) { await localEngine.stop(); return saved; }
+      }
+      settings.setRuntimePassword(pwd);
+      startedAt = new Date().toISOString(); lastError = null; lastCheck = null;
+      const st = await status({ probe: true });
+      audit.append({ op: 'server.start', code: st.data.connected ? CODES.OK : CODES.OFFLINE, target: 'keyvotion-local' });
+      return ok({ ...st.data, started: true, engine: 'keyvotion-local' });
+    } catch (error) {
+      if (error.code === 'EADDRINUSE' && port !== 0) return startBuiltin(t, 0);
+      lastError = error.code || 'E_START_FAILED';
+      return fail(CODES.INTERNAL, 'Yerel motor başlatılamadı.', { detail: { code: lastError } });
+    }
+  }
+
   /** opencode serve baslatir (yalnizca opencodeBin biliniyorsa). */
   function start() {
     if (shuttingDown || stopping) return Promise.resolve(fail(CODES.CONFLICT, 'Sunucu kapanıyor.'));
@@ -198,11 +223,13 @@ function createServerManager(options) {
     if (shuttingDown) return fail(CODES.CONFLICT, 'Konsol kapanıyor.');
     if (open) {
       const st = await status({ probe: true });
-      return ok({ ...st.data, alreadyRunning: true, external: true });
+      if (st.data.connected || !localEngine || !isLocalTarget(t.host)) return ok({ ...st.data, alreadyRunning: true, external: true });
+      return startBuiltin(t, 0);
     }
     if (!isLocalTarget(t.host)) {
       return fail(CODES.FORBIDDEN, 'Konsol yalnız yerel adreste OpenCode başlatır. Uzak sunucu ayrı başlatılmalı.');
     }
+    if (localEngine) return startBuiltin(t, t.port);
     if (!opencodeBin) {
       return fail(CODES.NOT_FOUND, 'opencode çalıştırılabilir dosyası bulunamadı; sunucuyu elle başlatın.', {
         detail: { hint: 'Ayarlar → Bağlantı bölümündeki yolu kontrol edin.' }
@@ -214,6 +241,8 @@ function createServerManager(options) {
     /* opencode serve her açılışta yeni bir parola üretip stdout'a yazar:
        "server password <token>". Parolayı yakalayıp DPAPI kasasına yazarız;
        böylece kullanıcı hiçbir zaman parolayı elle girmez (T6-6). */
+    const managedPassword = randomBytes(32).toString('base64url');
+    settings.setRuntimePassword?.(managedPassword);
     let captured = null;
     let output = '';
     const scanPassword = (chunk) => {
@@ -225,13 +254,15 @@ function createServerManager(options) {
       if (!m) return;
       captured = m[1];
       try {
-        if (settings && typeof settings.setPassword === 'function') settings.setPassword(captured);
+        if (settings && typeof settings.setRuntimePassword === 'function') settings.setRuntimePassword(captured);
+        else if (settings && typeof settings.setPassword === 'function') settings.setPassword(captured);
       } catch { /* kasa yazılamazsa bağlantı elle kurulur */ }
     };
 
     try {
       child = spawn(opencodeBin, ['serve', '--hostname', t.host === '[::1]' ? '::1' : t.host, '--port', String(t.port)], {
         cwd: options.projectDir || process.cwd(),
+        env: { ...process.env, OPENCODE_SERVER_PASSWORD: managedPassword },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true
       });
@@ -305,6 +336,12 @@ function createServerManager(options) {
   async function stopProcess() {
     if (starting) await starting;
     const t = target();
+    if (localEngine?.isRunning()) {
+      await localEngine.stop(); settings.setRuntimePassword(null);
+      startedAt = null; lastCheck = null;
+      const st = await status({ probe: true });
+      return ok({ ...st.data, stopped: true });
+    }
     if (!childAlive()) {
       const st = await status({ probe: true });
       return ok({ ...st.data, stopped: false, note: 'Bu konsolun başlattığı bir süreç yok; yabancı süreç durdurulmaz.' });
@@ -332,6 +369,7 @@ function createServerManager(options) {
 
   function shutdown() {
     shuttingDown = true;
+    if (localEngine) void localEngine.stop();
     if (childAlive()) {
       try { child.kill(); } catch { /* process may have stopped */ }
     }

@@ -47,7 +47,7 @@ const THANKS = Object.freeze(['teşekkür', 'tesekkur', 'sağ ol', 'sag ol', 'el
 const BYE = Object.freeze(['görüşürüz', 'gorusuruz', 'hoşça kal', 'hosca kal', 'iyi çalışmalar', 'kapat']);
 
 function normalize(text) {
-  return String(text || '').toLowerCase().replace(/[ıİ]/g, 'i').replace(/\s+/g, ' ').trim();
+  return String(text || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/\s+/g, ' ').trim();
 }
 
 function hasAny(q, words) {
@@ -73,6 +73,28 @@ function detectAction(question) {
   const q = normalize(question);
   if (!q) return null;
 
+  // Negation and questions about a command must not execute that command.
+  if (/(açma|acma|başlatma|baslatma|istemiyorum|yapma)(?:[.!?]|$)/.test(q)) return null;
+  const open = /(?:aç|ac|başlat|baslat|göster|goster|git|götür|gotur)/.test(q);
+  const root = /masaüstü|masaustu/.test(q) ? 'desktop' : /belge/.test(q) ? 'documents' : /indir/.test(q) ? 'downloads' : 'project';
+  if (/bilgisayar bilgisi|sistem bilgisi|donanım bilgisi|donanim bilgisi|ram durumu|bellek durumu/.test(q)) return { kind: 'systemInfo', label: 'Bilgisayar bilgisi', needsConfirm: false };
+  if (open && /ayar/.test(q)) {
+    const setting = /wifi|wi-fi|kablosuz/.test(q) ? 'wifi' : /bluetooth/.test(q) ? 'bluetooth'
+      : /mikrofon/.test(q) ? 'microphone' : /ses/.test(q) ? 'sound' : /ekran/.test(q) ? 'display'
+      : /depolama|disk/.test(q) ? 'storage' : /güncelle|guncelle|update/.test(q) ? 'updates' : /bildirim/.test(q) ? 'notifications' : null;
+    if (setting) return { kind: 'openSettings', setting, label: 'Windows ayarları', needsConfirm: false };
+  }
+  if (open) {
+    const screens = [ ['team', ['ekibi', 'ekip ekran', 'ekip sekme']], ['board', ['panoyu', 'pano ekran', 'görev panosu']], ['memory', ['hafızayı', 'hafizayi', 'zihin harita']], ['guide', ['rehber']], ['providers', ['sağlayıcı', 'saglayici']], ['settings', ['ayarlar']], ['remote', ['telefon ekran', 'uzaktan']], ['files', ['dosyalar ekran']], ['reports', ['raporlar ekran']], ['projects', ['projeler ekran']], ['connect', ['bağlantılar ekran', 'baglantilar ekran']] ];
+    for (const [screen, words] of screens) if (hasAny(q, words)) return { kind: 'navigate', screen, label: 'Ekranı aç', needsConfirm: false };
+    if (/(klasör|klasor)/.test(q) && /masaüstü|masaustu|belge|indir|proje/.test(q)) return { kind: 'openFolder', root, label: 'Klasörü aç', needsConfirm: false };
+    const link = String(question).match(/https?:\/\/[^\s<>"']+/i);
+    if (link) return { kind: 'openUrl', url: link[0], label: 'Web adresi', needsConfirm: false };
+  }
+  if (/beni gezdir|uygulamayı tanıt|uygulamayi tanit|turu başlat|turu baslat/.test(q)) return { kind: 'tour', label: 'Uygulama turu', needsConfirm: false };
+  const search = String(question).match(/(?:dosya\s+ara|dosya\s+bul)\s*[:：]?\s+(.+)$/i)
+    || String(question).match(/(?:belgeler|indirilenler|masaüstü|masaustu|proje)(?:['’]?(?:de|da|te|ta))?\s+(.+?)\s+(?:ara|bul)[.!?]?$/i);
+  if (search) return { kind: 'searchFiles', root, query: search[1].trim(), label: 'Dosya ara', needsConfirm: false };
   if (/(ekran (görüntüsü|goruntusu|fotoğrafı|fotografi)|ekranı gör|ekrani gor|screenshot)/.test(q)) {
     return { kind: 'screenshot', needsConfirm: false, label: 'Ekran görüntüsü' };
   }
@@ -296,6 +318,10 @@ function createVoiceService(options) {
       'Sunucu ve uzaktan erişim durumu',
       'Uygulama açma (Not Defteri, Hesap Makinesi, Paint, Gezgin, Görev Yöneticisi, Ekran Alıntısı)',
       'Ekran görüntüsü alma ve dosya listeleme',
+      'Masaüstü, Belgeler, İndirilenler ve proje klasörünü açma; dosya adına göre arama',
+      'Bilgisayarın işlemci, RAM ve çalışma süresini görme',
+      'Wi-Fi, Bluetooth, ses, ekran, mikrofon, depolama, bildirim ve güncelleme ayarlarını açma',
+      'Web adresi açma, uygulama ekranına gitme ve canlı rehber turu',
       'Genel sorular (model bağlantısı varsa)'
     ];
     return {
@@ -314,7 +340,7 @@ function createVoiceService(options) {
 
   async function actionAnswer(action) {
     const svc = actionsService();
-    if (!svc) {
+    if (!svc && !['navigate', 'tour', 'capabilities'].includes(action.kind)) {
       return { text: 'Masaüstü eylemleri bu sürümde kapalı.', data: { engine: 'local', kind: 'action', available: false } };
     }
     if (action.kind === 'capabilities') {
@@ -324,7 +350,10 @@ function createVoiceService(options) {
     const pending = {
       openApp: 'Uygulamayı açıyorum.',
       screenshot: 'Ekran görüntüsünü alıyorum.',
-      listFiles: 'Dosyaları listeliyorum.'
+      listFiles: 'Dosyaları listeliyorum.',
+      searchFiles: 'Dosya adlarında arıyorum.', openFolder: 'Klasörü açıyorum.',
+      systemInfo: 'Bilgisayar bilgilerini okuyorum.', openSettings: 'Ayar sayfasını açıyorum.',
+      openUrl: 'Web adresini açıyorum.', navigate: 'İlgili ekrana geçiyorum.', tour: 'Uygulamayı birlikte gezelim.'
     }[action.kind] || 'Tamam.';
     return {
       text: pending,

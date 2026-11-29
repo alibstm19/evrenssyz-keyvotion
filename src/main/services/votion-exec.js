@@ -182,6 +182,7 @@ function createVotionExec(options) {
     const p = input || {};
     const raw = String(p.path || '');
     if (!raw.trim()) return fail(CODES.BAD_REQUEST, 'Dosya yolu gerekli.');
+    if (raw.split(/[\\/]/).includes('..') || raw.includes('\u0000')) return fail(CODES.FORBIDDEN, 'Üst dizine geçiş reddedildi.');
     const place = withinProject(path.isAbsolute(raw) ? raw : path.join(projectRoot(), raw));
     if (place.error) return fail(CODES.FORBIDDEN, place.error);
     const rel = path.relative(place.root, place.abs).replace(/\\/g, '/');

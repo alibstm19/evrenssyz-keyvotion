@@ -61,6 +61,7 @@ try {
     $Shortcut.TargetPath = $ExeTarget
     $Shortcut.WorkingDirectory = $Target
     $Shortcut.Description = $AppName
+    $Shortcut.IconLocation = (Join-Path $Target 'resources\app\assets\icon.ico') + ',0'
     $Shortcut.Save()
   }
 } catch {

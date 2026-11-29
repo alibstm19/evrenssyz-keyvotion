@@ -143,8 +143,8 @@ node work\ldr-smoke.js         # uygulamayı açar, 23 ekranı gezer, 124 kart s
 
 - Sürüm kontrolü **açık**: `git 2.56.0.windows.4`, dal `master`. **Push / sürüm etiketi** hâlâ
   bakımcı kararıdır; onaysız yapılmaz (`docs/release.md` §4).
-- **Paket hazır (ölçüldü):** `dist\Keyvotion Console\Keyvotion Console.exe` **238,2 MB**
-  ve `dist\Keyvotion-Console-win32-x64-v3.5.0.zip` (v3.5.0). Güncel ZIP
+- **Paket hazır (ölçüldü):** `dist\Keyvotion Console\Keyvotion Console.exe` (sürüme göre boyutu değişir)
+  ve `dist\Keyvotion-Console-win32-x64-v3.6.0.zip` (v3.6.0). Güncel ZIP
   özeti `dist\SHA256SUMS.txt` içindedir. Arşiv **yeniden üretilebilir**: aynı `src/`
   ağacından üretilen her paket **aynı** SHA-256'yı verir; özeti kendin üretip
   doğrulayabilirsin.

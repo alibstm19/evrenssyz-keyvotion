@@ -58,6 +58,7 @@ function createSettings(options) {
   const secretsPath = path.join(baseDir, 'secrets.bin');
 
   let cache = null;
+  let runtimePassword = null;
 
   function ensureDir() {
     fs.mkdirSync(baseDir, { recursive: true });
@@ -93,6 +94,7 @@ function createSettings(options) {
 
   /** Parola degerini okur: (1) secrets.bin (2) OPENCODE_PASSWORD (3) null. */
   function getPassword() {
+    if (runtimePassword) return runtimePassword;
     if (fs.existsSync(secretsPath)) {
       try {
         if (safeStorage && safeStorage.isEncryptionAvailable()) {
@@ -111,6 +113,7 @@ function createSettings(options) {
 
   /** 'stored' | 'missing' | 'corrupt' — DEGER DONDURMEZ. */
   function secretState() {
+    if (runtimePassword) return 'stored';
     if (!fs.existsSync(secretsPath)) {
       const fromEnv = envPassword();
       return typeof fromEnv === 'string' && fromEnv.trim() ? 'stored' : 'missing';
@@ -173,6 +176,7 @@ function createSettings(options) {
       }
     }
 
+    const previousURL = loadRaw().serverURL;
     const merged = sanitize({ ...loadRaw(), ...patch });
     try {
       ensureDir();
@@ -181,6 +185,7 @@ function createSettings(options) {
       return fail(CODES.INTERNAL, 'Ayarlar yazılamadı.');
     }
     cache = merged;
+    if (merged.serverURL !== previousURL) runtimePassword = null;
     return get();
   }
 
@@ -212,6 +217,7 @@ function createSettings(options) {
     get,
     set,
     setPassword,
+    setRuntimePassword: value => { runtimePassword = typeof value === 'string' && value ? value : null; },
     getPassword,
     secretState,
     connection,
