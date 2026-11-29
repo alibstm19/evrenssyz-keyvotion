@@ -48,7 +48,7 @@ test('chat a11y 3: duyuru düğümü görsel olarak gizli', () => {
 });
 
 test('chat a11y 4: hata duyurulur, yeni gönderimde temizlenir', () => {
-  const send = blockOf('async function sendChat()', 3500);
+  const send = app.slice(app.indexOf('async function sendChat('), app.indexOf('async function chatRename('));
   assert.match(send, /const alertBox = \$\('\[data-field="chat-alert"\]'\);/, 'duyuru düğümü alınmıyor');
   assert.match(send, /if \(alertBox\) alertBox\.textContent = '';/, 'önceki duyuru temizlenmiyor');
   assert.match(send, /alertBox\.textContent = code === 'E_SECRET_MISSING'/, 'anahtar yok hatası duyurulmuyor');

@@ -144,6 +144,9 @@ function createMcpRegistry(options) {
 
   function buildEnv(envKeys) {
     const env = {};
+    for (const key of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'HOME']) {
+      if (process.env[key] !== undefined) env[key] = process.env[key];
+    }
     for (const key of envKeys || []) {
       if (ENV_ALLOWLIST.has(key) && process.env[key] !== undefined) env[key] = process.env[key];
     }

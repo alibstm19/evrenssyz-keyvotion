@@ -192,6 +192,25 @@ function createBoardService(deps) {
     return ok({ row: merged, backup, created: rowIndex < 0 });
   }
 
+  function allocate(input) {
+    const file = boardPath();
+    const current = read();
+    const ids = (current.data?.rows || []).map(row => Number(row.id.slice(2)));
+    const number = Math.max(0, ...ids) + 1;
+    if (number > 999) return fail(CODES.CONFLICT, 'Bu panonun görev sınırına ulaşıldı. Yeni proje panosu açın.');
+    const cell = value => String(value || '').replace(/[|\r\n]+/g, ' ').trim();
+    const row = { id: 'T-' + String(number).padStart(3, '0'), title: cell(input.title), owner: cell(input.owner) || 'YM', status: 'planlandi', evidence: 'Çalışma kaydedildi.' };
+    if (!current.ok) {
+      if (fs.existsSync(file)) return current;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, '# Görev panosu\n\n| ID | İş | Sorumlu | Durum | Son gelişme |\n|---|---|---|---|---|\n' + formatRow(row) + '\n', { flag: 'wx' });
+        return ok({ row, created: true });
+      } catch { return fail(CODES.INTERNAL, 'Yeni görev panosu oluşturulamadı.'); }
+    }
+    return write(row);
+  }
+
   /**
    * fs.watch + 300 ms debounce.
    * @param {(result: object) => void} callback
@@ -223,7 +242,7 @@ function createBoardService(deps) {
     };
   }
 
-  return { read, write, watch, boardPath, VALID_STATUS };
+  return { read, write, allocate, watch, boardPath, VALID_STATUS };
 }
 
 module.exports = { createBoardService, parseBoard, normalizeStatus, VALID_STATUS };

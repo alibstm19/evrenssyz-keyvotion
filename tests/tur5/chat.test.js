@@ -196,7 +196,7 @@ test('tur5/chat 2: sistem istemi hafıza + beceri + izin taşır ve kullanıcı 
   assert.strictEqual(readBack.data.messages.length, 2);
 });
 
-test('tur5/chat 3: tüm anahtarlar tükenirse E_RATE_LIMIT + konuşma kimliği; mesaj korunur', async (t) => {
+test('tur5/chat 3: son sağlayıcı hatası E_SERVER + konuşma kimliği; mesaj korunur', async (t) => {
   const fake = await startFakeProvider({
     'sk-birinci-anahtar-1111': 429,
     'sk-ikinci-anahtar-2222': 500
@@ -209,7 +209,7 @@ test('tur5/chat 3: tüm anahtarlar tükenirse E_RATE_LIMIT + konuşma kimliği; 
 
   const res = await stack.chat.send({ conversationId: id, text: 'Bu başarısız olacak' });
   assert.strictEqual(res.ok, false, 'iki anahtar da hata verdi, başarı dönmemeli');
-  assert.strictEqual(res.error.code, 'E_RATE_LIMIT');
+  assert.strictEqual(res.error.code, 'E_SERVER');
   assert.strictEqual(res.error.detail.conversationId, id);
   assert.strictEqual(res.error.detail.userMessage.content, 'Bu başarısız olacak');
   assert.strictEqual(res.error.detail.attempts.length, 2);

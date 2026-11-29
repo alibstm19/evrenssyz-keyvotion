@@ -1,12 +1,12 @@
 # Keyvotion Console — Kurulum ve Çalıştırma
 
-> Durum: **v3.6.0 deneme sürümü** (2026-11-29). Bu belge çalıştırma adımlarını ve
+> Durum: **v3.7.0 deneme sürümü** (2026-11-29). Bu belge çalıştırma adımlarını ve
 > bağlantı gereksinimlerini anlatır. Mimari: `docs/architecture.md`,
 > sözleşme: `docs/console-api-contract.md`.
 
 ## Kullanıcı için hızlı kurulum
 
-GitHub Releases’tan `Keyvotion-Console-Setup-3.6.0-x64.exe` dosyasını indir ve sihirbazı tamamla. Node.js veya ayrı OpenCode kurulumu gerekmez. Keyvotion ikonlu masaüstü kısayolunu aç. Yerel seans motoru kendiliğinden bağlanır. Rehberden hedef seçebilir, bir proje açabilir ve ekibini oluşturabilirsin. Model yanıtları için Sağlayıcılar’dan kendi bağlantını ekle.
+GitHub Releases’tan `Keyvotion-Console-Setup-3.7.0-x64.exe` dosyasını indir ve sihirbazı tamamla. Node.js veya ayrı OpenCode kurulumu gerekmez. Keyvotion ikonlu masaüstü kısayolunu aç. Yerel seans motoru kendiliğinden bağlanır. Rehberden hedef seçebilir, bir proje açabilir ve ekibini oluşturabilirsin. Model yanıtları için Sağlayıcılar’dan kendi bağlantını ekle.
 
 Aşağıdaki Node/npm adımları yalnız kaynak koddan çalıştıracak geliştiriciler içindir.
 

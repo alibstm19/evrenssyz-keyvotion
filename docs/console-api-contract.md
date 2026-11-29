@@ -1509,3 +1509,12 @@ Keşif **sıralı** ve **sınırlı**dır; her adım başarısız olursa sırada
 | O7 | **Kapsam dışı, kodda karşılığı doğrulanmadı (DOĞRULANMADI):** API-42 (10 sn / 3 yazma kotası), API-54 (bilinmeyen girdi alanında `E_BAD_REQUEST`), API-55 (invoke 10 sn zaman aşımı) — `src/main` içinde kota/alan doğrulaması/invoke timeout kodu **yok**. T-037 kapsamı bunları değiştirmedi; Tur 3'te DEV kararı gerekir. |
 
 *Son - ARC · API sözleşmesi v2.2.1 · T-043.*
+
+
+## 3.7 Preview ek sözleşme: kalıcı çalışma
+
+Yeni IPC kanalı yoktur. `kv:chat:get` girdisinde `{workList:true}` proje kapsamlı `runs` listesini döndürür; konuşma get sonucuna `work` eklenmiştir. `kv:chat:send` kanonik `conversationId/text` alanlarına ek olarak eski `id/content` alanlarını kabul eder. `workAction` = `cancel|resume|preview|reveal|cancel-chat`, `workId` mevcut çalışma kimliğidir. Yeni çalışma açıkça `workMode:"team"` ile başlatılır. Yazma onayı mevcut `confirmToken` kuralını korur.
+
+`chat.sent` olayı `{conversationId, work}` ile güncel durumu taşır. Dayanıklı kayıt kullanıcı profilindeki `workflows.json` dosyasındadır; dağıtıma girmez. Durumlar `queued/running/completed/blocked/cancelled/interrupted`. Uygulama kapanınca aktif iş kesilmiş sayılır; yeniden açılınca açıkça devam ettirilir. Tamamlanmış aşamalar korunur. Kontrol hatasından devam, planı koruyup üretimi tekrarlar.
+
+En çok iki çalışma paraleldir. Her çalışma proje kökünü ve kadroyu yakalar; başka projeye geçilmesi çıktıyı başka projeye yönlendirmez. Yeni dosyalar sadece `Keyvotion-Ciktilari/run-…` altında oluşur; mevcut proje dosyaları değiştirilmez. Dosya sayısı, boyutu, uzantısı ve kanonik kök sınırlandırılır. Kabuk çalıştırma veya yayınlama yapılmaz. Görsel üretim OpenAI uyumlu `/images/generations` ve uygun model gerektirir. Gerçek sonuç yoksa iş tamamlandı sayılmaz.

@@ -90,16 +90,20 @@ function createPresetsService(options) {
     return load().find((preset) => preset && preset.id === id) || null;
   }
 
+  function effectivePreset(preset) {
+    const view = publicPreset(preset);
+    const oauth = asService(opts.oauth);
+    if (preset.authMode === 'oauth2' && typeof oauth?.configured === 'function') view.oauthReady = oauth.configured(preset.refId);
+    if (preset.refId === 'github' && view.oauthReady === false) {
+      view.authMode = 'token';
+      view.fields = require('./connection-guides.json').github.tokenFields.map(publicField);
+    }
+    return view;
+  }
+
   /* --------------------------------------------------------------- list */
   function list() {
-    const oauth = asService(opts.oauth);
-    return load().map((preset) => {
-      const view = publicPreset(preset);
-      if (preset.authMode === 'oauth2' && typeof oauth?.configured === 'function') {
-        view.oauthReady = oauth.configured(preset.refId);
-      }
-      return view;
-    });
+    return load().map(effectivePreset);
   }
 
   /* ------------------------------------------------------------- resolve */
@@ -114,7 +118,8 @@ function createPresetsService(options) {
   /* --------------------------------------------------------------- apply */
   function apply(input) {
     const body = input && typeof input === 'object' ? input : {};
-    const preset = byId(body.presetId);
+    const sourcePreset = byId(body.presetId);
+    const preset = sourcePreset ? effectivePreset(sourcePreset) : null;
     if (!preset) throw makeError(ERROR_CODES.UNKNOWN);
 
     /* İsteğe bağlı `kind` bildirimi şablonun türüyle çelişemez. */
@@ -197,11 +202,14 @@ function createPresetsService(options) {
       installBody.url = template.url;
     }
     const added = registry.add(installBody);
-    return Promise.resolve(added).then((res) => ({
-      ...base,
-      next: 'installed',
-      serverId: res && res.id ? res.id : template.id
-    }));
+    return Promise.resolve(added).then(async (res) => {
+      const serverId = res && res.id ? res.id : template.id;
+      if (typeof registry.connect === 'function') {
+        try { const connected = await registry.connect(serverId); return { ...base, next: 'installed', serverId, ready: connected.state === 'ready' }; }
+        catch (error) { return { ...base, next: 'installed', serverId, ready: false, setupError: String(error?.message || 'Bağlantı başlatılamadı.').slice(0, 500) }; }
+      }
+      return { ...base, next: 'installed', serverId };
+    });
   }
 
   return { list, resolve, apply };

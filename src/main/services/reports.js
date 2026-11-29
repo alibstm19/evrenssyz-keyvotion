@@ -89,7 +89,7 @@ function readReportFiles(projectDir) {
         id: `${idPrefix}:${name}`,
         sessionID: null,
         messageID: null,
-        at: null,
+        at: stat.mtime.toISOString(),
         source: 'file',
         file: name
       });

@@ -30,6 +30,7 @@ const { createProvidersService } = require('./services/providers');
 const { createSkillsService } = require('./services/skills');
 const { createPermissionsService } = require('./services/permissions');
 const { createBrowserService } = require('./services/browser');
+const { createWorkflows } = require('./services/workflows');
 const { createChatService } = require('./services/chat');
 const { createRemoteService } = require('./services/remote');
 const { activateTeam } = require('./services/team-activation');
@@ -394,12 +395,14 @@ function createRuntime() {
     skills,
     permissions,
     audit,
-    getProjectName: () => path.basename(getProjectDir() || '')
+    getProjectName: () => path.basename(getProjectDir() || ''),
+    getWorkflows: () => activeRuntime?.workflows
   });
 
   /* ------------------------------- Tur 6 ------------------------------- */
   const guide = createGuideService({ baseDir });
 
+  const localEngine = process.env.KEYVOTION_OPENCODE_BIN ? null : createLocalEngine({ baseDir, providers, getProjectDir });
   const serverManager = createServerManager({
     baseDir,
     httpClient: http,
@@ -407,7 +410,7 @@ function createRuntime() {
     audit,
     projectDir: getProjectDir(),
     opencodeBin: process.env.KEYVOTION_OPENCODE_BIN ? resolveOpencodeBin() : null,
-    localEngine: process.env.KEYVOTION_OPENCODE_BIN ? null : createLocalEngine({ baseDir, providers, getProjectDir })
+    localEngine
   });
 
   /* Tarayici penceresi whenReady'de kurulur; ozet servisi gec baglanir. */
@@ -475,7 +478,7 @@ function createRuntime() {
   });
 
   const runtime = {
-    baseDir, logDir, settings, audit, roster, http,
+    baseDir, logDir, settings, audit, roster, http, localEngine, workflows: null,
     sessions, messages, models, modelsStore, board, confirm, reports,
     memory, projects, providers, skills, permissions, chat,
     guide, serverManager, summarize, voice, votionActions,
@@ -488,6 +491,21 @@ function createRuntime() {
     attachBrowser(b) { browserRef = b; runtime.browser = b; },
     getProjectDir, backupRoot
   };
+
+  runtime.workflows = createWorkflows({ baseDir, providers, getProjectDir, board, getChat: () => chat, getRoster: () => roster, getEngine: () => localEngine, revealPath: file => shell.showItemInFolder(file), previewPath: file => shell.openPath(file),
+    ensureTeam: async () => {
+      const started = await serverManager.start(); if (!started.ok || !started.data?.connected) throw new Error('Yerel ekip motoruna bağlanılamadı. Ayarlar’dan bağlantıyı kontrol et.');
+      const existing = roster.read()?.data?.entries || [];
+      const roles = [['LDR', 'Lider'], ['YM', 'Proje yöneticisi'], ['DEV', 'Geliştirici'], ['DSN', 'Tasarımcı'], ['QA', 'Kontrol uzmanı']];
+      const missing = roles.filter(([code]) => !existing.some(e => e.code === code)).map(([code, role]) => ({ code, role, responsibility: role }));
+      if (missing.length) { const saved = roster.applyPlan(missing); if (!saved.ok) throw saved; }
+      const activated = await activateTeam({ roster, sessions }); if (!activated.ok) throw activated;
+    },
+    onChange: (run) => {
+      push(CHANNELS.EVENT_PATCH, { type: 'chat.sent', domain: 'chat', at: new Date().toISOString(), data: { sessionID: null }, payload: { conversationId: run.conversationId, work: run } });
+      scheduleResync(runtime, 0);
+    }
+  });
 
   const remote = createRemoteService({
     baseDir,
@@ -2026,6 +2044,7 @@ app.on('window-all-closed', () => {
 
 /* Uzak erisim sunucusu uygulamayla birlikte kapanir (port sizmasin). */
 app.on('before-quit', () => {
+  activeRuntime?.workflows?.shutdown();
   activeRuntime?.serverManager?.shutdown();
   if (activeRuntime && activeRuntime.remote) {
     try { activeRuntime.remote.stop(); } catch { /* yoksay */ }

@@ -1,11 +1,12 @@
+import { mountWorkCenter } from './work-center.js';
 import { mountPromoFilms } from './promo.js';
 /* keyvotion-console · uygulama çekirdeği (Tur 2)
    Sahip: YM · Tek store, 6 ekran, komut paleti, bildirim merkezi, kadro yönetimi.
    Kurallar: inline style YOK (UI-06), sır renderer'a gelmez, tüm IPC çağrıları
    zarf ({ok,data}|{ok,error}) üzerinden ve savunmalı (köprü yoksa demo/çevrimdışı). */
 
-import { initTur6, tur6Screen, tur6Action, tur6Boot, autoCapture, tur6DeskRefresh, tur6VotionSay, tur6VotionPrefill } from './tur6.js';
-import { initTur8, tur8Screen, tur8Action, tur8Boot, tur8FilesLocalAccessChanged, runVotionAction, openTour } from './tur8.js';
+import { initTur6, tur6Screen, tur6Action, tur6Boot, autoCapture, tur6DeskRefresh, tur6VotionSay, tur6VotionPrefill, tur6WorkChanged } from './tur6.js';
+import { initTur8, tur8Screen, tur8Action, tur8Boot, tur8FilesLocalAccessChanged, runVotionAction, openTour, tur8WorkChanged } from './tur8.js';
 
 import { addTeamActivity, teamTasks } from './team-activity.js';
 
@@ -124,7 +125,7 @@ const BOARD_COLS = [
  * `src/package.json` sürümüyle karşılaştırır. Sunucudan `appVersion` gelirse
  * (Yönetim → Hakkında) canlı değer bu sabitin önüne geçer.
  */
-const APP_VERSION_LABEL = 'v3.6.0';
+const APP_VERSION_LABEL = 'v3.7.0';
 
 const store = {
   screen: 'team',
@@ -2677,10 +2678,21 @@ function toggleDesign() {
  * `tk:` olayları API-74 alt kümesidir; `team.sync` / `board.changed` / `connection.state`
  * konsolun kendi sentetik bildirimleridir. Hiçbiri ham sunucu gövdesi taşımaz.
  */
+let chatSyncTimer = null;
+function scheduleChatSync() {
+  if (chatSyncTimer) return;
+  chatSyncTimer = setTimeout(async () => {
+    chatSyncTimer = null;
+    const id = store.chat.id; if (!id || store.chat.busy) return;
+    const response = await call(KV.chat.get, { id });
+    if (response.ok && store.chat.id === id) { store.chat.messages = response.data.messages || []; store.chat.conversation = response.data.conversation; renderChatThread(); }
+  }, 200);
+}
+
 function bindEvents() {
   if (!KV || typeof KV.onEvent !== 'function') return;
   try {
-    KV.onEvent((evt) => {
+    KV.onEvent(async (evt) => {
       if (!evt || typeof evt !== 'object') return;
       store.eventCount += 1;
       store.lastEventAt = Date.now();
@@ -2704,6 +2716,21 @@ function bindEvents() {
       /* 2) Yerel sunucu durumu (T-206). Main, sunucuyu arka planda başlatır;
          sonuç buraya gelmezse gösterge açılıştaki "çevrimdışı" değerinde
          donuyordu. Artık her gerçek durum değişimi göstergesi günceller. */
+      if (name === 'chat.sent' && evt.payload?.work) {
+        const work = evt.payload.work;
+        tur6WorkChanged(evt.payload.conversationId); tur8WorkChanged(evt.payload.conversationId);
+        refreshTeam();
+        if (store.screen === 'board') refreshBoard();
+        if (store.chat.id === evt.payload.conversationId && !store.chat.busy) {
+          const response = await call(KV.chat.get, { id: store.chat.id });
+          if (response.ok) { store.chat.messages = response.data.messages || []; store.chat.conversation = response.data.conversation; renderChatThread(); }
+        }
+        if (['completed', 'blocked', 'interrupted'].includes(work.state)) {
+          if (store.screen === 'reports') refreshReports();
+          if (store.screen === 'board') refreshBoard();
+        }
+        return;
+      }
       if (name === 'server.changed') {
         const s = evt.payload || null;
         if (s && s.connected) {
@@ -2761,7 +2788,7 @@ function bindEvents() {
       }
       if (/^(session\.execution\.|session\.text\.delta|permission\.(asked|replied))/.test(name)) {
         if (store.screen === 'command') loadMessages();
-        if (store.screen === 'chat') loadChatMessages();
+        if (store.screen === 'chat') scheduleChatSync();
         /* canlı akış paneli açıksa onu da tazele (gerçek veri varsa) */
         if (embedSession && evt.data && evt.data.sessionID === embedSession) {
           const panel = $('[data-embed-panel]');
@@ -3553,7 +3580,7 @@ function renderChatThread() {
       if (meta.latency) bits.push(`${meta.latency} ms`);
       if (meta.attempts > 1) bits.push(`${meta.attempts} anahtar denendi`);
       if (meta.mask) bits.push(meta.mask);
-      nodes.push(el('div', { class: 'kv-bubble__meta kv-mono', text: bits.join(' · ') }));
+      nodes.push(el('details', { class: 'kv-bubble__meta' }, [el('summary', { text: 'Yanıt bilgisi' }), el('span', { class: 'kv-mono', text: bits.join(' · ') })]));
     }
     if (isError) {
       nodes.push(el('div', { class: 'kv-bubble__meta', text: 'Yeniden denemek için mesajı tekrar gönderin.' }));
@@ -3624,6 +3651,7 @@ async function openChat(id) {
     return;
   }
   const conv = res.data.conversation || {};
+  if (store.chat.id !== conv.id) { store.chat.requestSeq = (store.chat.requestSeq || 0) + 1; store.chat.busy = false; }
   store.chat.id = conv.id;
   store.chat.conversation = conv;
   store.chat.messages = res.data.messages || [];
@@ -3675,7 +3703,14 @@ async function refreshChatMemoryHint() {
   }
 }
 
-async function sendChat() {
+async function sendChat(workMode = 'auto') {
+  if (store.chat.busy) {
+    store.chat.requestSeq = (store.chat.requestSeq || 0) + 1;
+    await call(KV.chat.send, { conversationId: store.chat.id, text: '', workAction: 'cancel-chat', confirmToken: makeConfirmToken() });
+    store.chat.busy = false; store.chat.startedAt = 0;
+    const icon = $('[data-field="chat-send-icon"]'); if (icon) icon.textContent = '➤';
+    renderChatThread(); return;
+  }
   const ta = $('[data-field="chat-text"]');
   const text = ta ? ta.value.trim() : '';
   if (!text) { toast('Mesaj boş.', 'warning'); return; }
@@ -3690,6 +3725,8 @@ async function sendChat() {
   /* T-191: yeni gönderim önceki hatanın duyurusunu temizler. */
   const alertBox = $('[data-field="chat-alert"]');
   if (alertBox) alertBox.textContent = '';
+  const sendTo = store.chat.id;
+  const requestId = store.chat.requestSeq = (store.chat.requestSeq || 0) + 1;
   store.chat.busy = true;
   store.chat.startedAt = Date.now();
   if (ta) { ta.value = ''; }
@@ -3710,20 +3747,22 @@ async function sendChat() {
   if (sendIcon) sendIcon.textContent = '■';
 
   const res = await call(KV && KV.chat && KV.chat.send, {
-    conversationId: store.chat.id,
+    conversationId: sendTo,
     text,
+    workMode: workMode === 'team' ? 'team' : 'auto',
     role: store.chat.role,
     model: store.chat.model,
     providerId: store.chat.providerId || undefined,
     confirmToken: makeConfirmToken()
   });
 
+  if (store.chat.requestSeq !== requestId || store.chat.id !== sendTo) return;
   store.chat.busy = false;
   store.chat.startedAt = 0;
   if (sendIcon) sendIcon.textContent = '➤';
 
   if (res.ok) {
-    if (status) status.textContent = `${res.data.model || ''} · ${res.data.latency} ms`;
+    if (status) status.textContent = res.data.work ? 'Çalışma kaydedildi · ilerlemeyi karttan takip edebilirsin' : 'Yanıt hazır';
     await openChat(store.chat.id);
     await refreshChats();
     autoCapture(`Sohbet (${store.chat.role}): ${text}\nYanıt: ${String((res.data && res.data.reply) || '').slice(0, 800)}`, 'sohbet', store.chat.role);
@@ -5046,7 +5085,8 @@ function bindTur4() {
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl) return;
     switch (actionEl.dataset.action) {
-      case 'chat-send': sendChat(); break;
+      case 'chat-work-send': sendChat('team'); break;
+    case 'chat-send': sendChat(); break;
     case 'chat-jump-bottom': {
       /* T-189: okuma yerinden tek tıkla en alta dön (klavye odağı korunur). */
       const th = $('[data-chat-thread]');
@@ -6467,7 +6507,7 @@ function syncPresetActions() {
   const busy = Boolean(store.preset.busy);
   $('[data-preset-form]')?.setAttribute('aria-busy', String(busy));
   if (test) test.disabled = busy || !p || !store.preset.accounts[p.refId];
-  if (connect) connect.disabled = busy || p?.oauthReady === false;
+  if (connect) connect.disabled = busy || (p?.authMode === 'oauth2' && p?.oauthReady === false);
 }
 
 /** B3: summary + docsUrl + her zaman görünür adım listesi (UI-153). */
@@ -6476,6 +6516,8 @@ function renderPresetDetail() {
   if (!host) return;
   const p = presetById(store.preset.selected);
   host.hidden = !p;
+  const gallery = $('[data-preset-block=\"b2\"]');
+  if (gallery) gallery.hidden = Boolean(p);
   for (const block of $$('[data-preset-block="b3"],[data-preset-block="b4"],[data-preset-block="b5"]')) {
     block.hidden = !p || (block.dataset.presetBlock === 'b5' && !$('[data-preset-result]')?.textContent.trim());
   }
@@ -6554,7 +6596,7 @@ function presetHowToSteps(p) {
   }
   if (!steps.length) {
     steps.push({
-      text: p.authMode === 'install'
+      text: p.authMode === 'oauth2' ? (p.oauthReady === false ? 'Bu hizmet için tarayıcı bağlantısı bu dağıtımda yapılandırılmamış. Sağlayıcı belgelerindeki uygulama kurulumunu tamamlamadan bağlanamazsın.' : 'Bağlan’a bas; sağlayıcının kendi onay sayfasında izin ver. Sonuç otomatik kontrol edilecek.') : p.authMode === 'install'
         ? 'Kartı seçip "Bağlan" ile MCP sunucusunu kurun; ek alan gerekmez.'
         : 'Kartı seçip "Bağlan" ile bağlantıyı kaydedin; ek alan gerekmez.',
       url: ''
@@ -6590,7 +6632,7 @@ function renderPresetForm() {
   const connect = $('[data-preset-connect]');
   const test = $('[data-preset-test]');
   const votionSlot = $('[data-field="preset-votion-slot"]');
-  if (hint) hint.textContent = p?.oauthReady === false
+  if (hint) hint.textContent = p?.authMode === 'oauth2' && p?.oauthReady === false
     ? 'Tarayıcıyla bağlanmak için bu sağlayıcının OAuth uygulama kimliği ve sırrı yapılandırılmalı. Kurulum adımları sağlayıcı belgelerinde.'
     : p?.authMode === 'oauth2' ? 'Tarayıcı onayından sonra hesap otomatik olarak Bağlı hesaplar bölümüne eklenir.'
       : '';
@@ -6617,7 +6659,7 @@ function renderPresetForm() {
   const fields = Array.isArray(p.fields) ? p.fields : [];
   if (!fields.length) {
     fieldsHost.replaceChildren(el('p', {
-      class: 'kv-muted kv-hint', text: 'Bu bağlantı ek alan istemez.'
+      class: 'kv-muted kv-hint', text: p.authMode === 'oauth2' && p.oauthReady === false ? 'Bu bağlantı henüz kullanıma hazır değil. Üstteki kurulum açıklamasına bak.' : 'Bu bağlantı ek alan istemez.'
     }));
   } else {
     fieldsHost.replaceChildren(...fields.map((f) => presetFieldRow(f)));
@@ -6800,12 +6842,17 @@ async function applyPreset(p) {
       }));
     }
   } else if (d.next === 'installed') {
-    store.preset.marks[p.id] = 'installed';
-    setPresetResult('MCP sunucusu kuruldu.');
+    store.preset.marks[p.id] = d.ready === false ? 'error' : 'installed';
+    setPresetResult(d.ready === false ? `Bağlantı kaydedildi fakat başlatılamadı: ${d.setupError || 'Kurulum bileşenlerini kontrol et.'}` : d.ready ? 'MCP bağlantısı başlatıldı ve araçları hazır.' : 'MCP bağlantısı kaydedildi.');
   } else {
     delete store.preset.marks[p.id];
     if (p.kind === 'integration' && d.accountId) store.preset.accounts[p.refId] = String(d.accountId);
-    setPresetResult('Bağlantı kaydedildi. “Test et” ile erişimi doğrulayın.');
+    setPresetResult('Bağlantı kaydedildi; erişimi doğruluyorum…');
+    if (p.testCapability && d.accountId) {
+      const tested = await call(KV.integration.test, { id: d.accountId });
+      store.preset.marks[p.id] = tested.ok && tested.data?.state === 'connected' ? 'connected' : 'error';
+      setPresetResult(tested.ok && tested.data?.state === 'connected' ? 'Bağlantı doğrulandı. Hesabın kullanıma hazır.' : 'Bilgiler kaydedildi ama bağlantı doğrulanamadı. Anahtarın izinlerini kontrol edip Test et ile yeniden dene.');
+    }
   }
   renderPresetGrid();
   renderPresetForm();
@@ -6865,9 +6912,9 @@ function refreshPresetVotionLine() {
   const info = store.preset.votionInfo;
   if (!info) { node.textContent = 'Votion: —'; return; }
   const integrations = Array.isArray(info.integrations) ? info.integrations : [];
-  const caps = integrations.reduce((n, i) => n + (Array.isArray(i.capabilities) ? i.capabilities.length : 0), 0);
-  const mcp = Array.isArray(info.mcp) ? info.mcp.length : 0;
-  node.textContent = `Votion: ${caps} yetenek / ${mcp} MCP aracı erişilebilir`;
+  const caps = integrations.filter(i => i.ready).reduce((n, i) => n + (Array.isArray(i.capabilities) ? i.capabilities.length : 0), 0);
+  const mcp = Array.isArray(info.mcp) ? info.mcp.filter(i => i.installed).length : 0;
+  node.textContent = `Votion: ${caps} yetenek / ${mcp} kurulu MCP sunucusu erişilebilir`;
 }
 
 async function refreshPresets() {
@@ -6876,7 +6923,7 @@ async function refreshPresets() {
     call(KV && KV.preset && KV.preset.list),
     call(KV && KV.integration && KV.integration.list),
     call(KV && KV.mcp && KV.mcp.list, {}),
-    st.votionInfo ? Promise.resolve(null) : call(KV && KV.votion && KV.votion.tools)
+    call(KV && KV.votion && KV.votion.tools)
   ]);
   if (listRes.ok && Array.isArray(listRes.data)) {
     st.items = listRes.data;
@@ -7445,6 +7492,7 @@ async function boot() {
     votionPrefill: (text) => tur6VotionPrefill(text)
   });
   bindEvents();
+  mountWorkCenter({ KV, call, el, store, go, openChat, toast, makeConfirmToken });
   bindPresetOAuth();
   renderNotifications();
   setConnection('connecting');

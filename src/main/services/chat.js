@@ -69,6 +69,7 @@ function createChatService(options) {
   const getProjectName = options.getProjectName || (() => '');
 
   const filePath = path.join(baseDir, FILE);
+  const pendingRequests = new Map();
 
   /* ------------------------------------------------------------ depolama */
 
@@ -164,7 +165,8 @@ function createChatService(options) {
       ROLE_PERSONA[role] || ROLE_PERSONA.LDR,
       '',
       'Kurallar:',
-      '- Türkçe, kısa ve net yaz. Kod/dosya adları İngilizce.',
+      '- Türkçe, günlük ve açık bir dille yaz. Teknik terimleri kullanıcı istemedikçe kullanma. Rol/kapsam/kanıt şablonu doldurma.',
+      '- Bu metin sohbetinde araç çağrısı yoktur. Bir ajana görev atadığını, dosya ürettiğini, ekibi çalıştırdığını veya internette araştırdığını söyleme. Gerçek işler uygulamanın çalışma kartından yürütülür.',
       '- Kanıtsız "tamam" deme; ölçüm yoksa ölçüm istendiğini söyle.',
       '- Kapsam dışına çıkma; büyük işi öner, kendin başlatma.',
       '- Sır (anahtar, parola, token) yazma.',
@@ -221,6 +223,7 @@ function createChatService(options) {
 
   function get(input) {
     const p = input && typeof input === 'object' ? input : {};
+    if (p.workList === true) return ok({ runs: options.getWorkflows?.()?.list() || [] });
     if (!p.id) return fail(CODES.BAD_REQUEST, 'Konuşma kimliği gerekli.');
     const data = load();
     const conv = findByID(data, p.id);
@@ -228,7 +231,8 @@ function createChatService(options) {
     return ok({
       conversation: conv,
       messages: conv.messages,
-      total: conv.messages.length
+      total: conv.messages.length,
+      work: options.getWorkflows?.()?.forConversation(conv.id) || null
     });
   }
 
@@ -335,16 +339,29 @@ function createChatService(options) {
    * Mesaji gonderir. Renderer'dan gelen cagri confirmToken ile kapilidir;
    * uzak (telefon) istemci main icinden dogrudan cagirir.
    */
+  function append(id, content, meta = {}) {
+    const latest = load(); const conversation = findByID(latest, id);
+    if (!conversation) return null;
+    const message = { id: makeId(), role: 'assistant', content: clip(String(content), TEXT_MAX * 2), at: nowISO(), meta };
+    conversation.messages.push(message); conversation.messages = conversation.messages.slice(-MAX_MESSAGES); conversation.updatedAt = nowISO();
+    persist(latest); return message;
+  }
+
   async function send(input) {
     const p = input && typeof input === 'object' ? input : {};
-    const text = typeof p.text === 'string' ? p.text.trim() : '';
+    if (p.workAction === 'cancel-chat') {
+      const id = p.conversationId || p.id; pendingRequests.get(id)?.abort();
+      const conversation = findByID(load(), id);
+      return conversation ? ok({ conversation: summary(conversation), cancelled: true, attempts: [], latency: 0 }) : fail(CODES.NOT_FOUND, 'Konuşma bulunamadı.');
+    }
+    const text = typeof p.text === 'string' ? p.text.trim() : typeof p.content === 'string' ? p.content.trim() : '';
     if (!text) return fail(CODES.BAD_REQUEST, 'Mesaj boş.');
     if (text.length > TEXT_MAX) {
       return fail(CODES.BAD_REQUEST, `Mesaj çok uzun (en fazla ${TEXT_MAX} karakter).`);
     }
 
     const data = load();
-    let conv = p.conversationId ? findByID(data, p.conversationId) : null;
+    let conv = (p.conversationId || p.id) ? findByID(data, p.conversationId || p.id) : null;
     if (!conv) {
       const created = create({
         role: p.role,
@@ -377,6 +394,27 @@ function createChatService(options) {
     /* Kullanici mesaji hemen kalici olsun ki hata olsa da kaybolmasin. */
     persist(data);
 
+    const workflows = options.getWorkflows?.();
+    if (workflows && conv.role === 'LDR') {
+      const previous = p.workId ? workflows.list().find(run => run.id === p.workId && run.conversationId === conv.id) : workflows.forConversation(conv.id) || (/^(durum|ne oldu|bekliyorum|hangi aşama)/i.test(text) ? workflows.list().findLast(r => ['queued', 'running'].includes(r.state)) : null);
+      if (p.workId && !previous) return fail(CODES.NOT_FOUND, 'Çalışma bu konuşmada bulunamadı.');
+      const continuing = previous && (['queued', 'running'].includes(previous.state) || p.workAction || /^(durum|ne oldu|bekliyorum|devam et|yeniden dene|durdur|iptal|bitti mi)/i.test(text));
+      if (!previous && /^(merhaba|selam|durum|ne oldu|bekliyorum|hangi aşama)/i.test(text)) {
+        const greeting = /^(merhaba|selam)/i.test(text);
+        const answer = greeting ? 'Merhaba. Ne hazırlamamı istersin? İsteğini yazdığında çalışmayı kaydedip adımları burada göstereceğim. İş sürerken soru sorabilirsin.' : 'Bu konuşmada henüz başlatılmış bir çalışma yok. Ne yapmamı istediğini yaz; gerçek ilerlemeyi çalışma kartında göstereceğim.';
+        const assistant = append(conv.id, answer, { engine: 'local' });
+        return ok({ conversation: summary(findByID(load(), conv.id)), userMessage, message: assistant, model: conv.model, attempts: [], latency: 0 });
+      }
+      let result = null;
+      if (continuing) result = await workflows.reply(previous.id, text, p.workAction);
+      else if (workflows.isWorkRequest(text) || p.workMode === 'team') result = workflows.start({ conversationId: conv.id, request: text, model: conv.model, providerId: conv.providerId });
+      if (result) {
+        if (!result.ok) return result;
+        const assistant = append(conv.id, result.data.text, { workId: result.data.run.id, state: result.data.run.state });
+        return ok({ conversation: summary(findByID(load(), conv.id)), userMessage, message: assistant, work: result.data.run, model: conv.model, attempts: [], latency: 0 });
+      }
+    }
+
     const body = {
       model: conv.model,
       messages: [
@@ -387,6 +425,7 @@ function createChatService(options) {
       stream: false
     };
 
+    const controller = new AbortController(); pendingRequests.get(conv.id)?.abort(); pendingRequests.set(conv.id, controller);
     const started = Date.now();
     let res;
     try {
@@ -395,7 +434,7 @@ function createChatService(options) {
         pathName: '/chat/completions',
         body,
         rawBody: true,
-        timeoutMs: 120000
+        timeoutMs: 60000, signal: controller.signal
       });
     } catch (error) {
       res = fail(CODES.INTERNAL, 'Sohbet isteği çalıştırılamadı.', {
@@ -403,6 +442,8 @@ function createChatService(options) {
       });
     }
     const latency = Date.now() - started;
+    if (pendingRequests.get(conv.id) === controller) pendingRequests.delete(conv.id);
+    if (controller.signal.aborted) return fail(CODES.CONFLICT, 'İstek durduruldu.');
 
     if (!res.ok) {
       /* Basarisiz denemede de konusma guncel kalsin (yeniden denenebilir). */
@@ -455,12 +496,11 @@ function createChatService(options) {
         usage: extractUsage(parsed)
       }
     };
-    conv.messages.push(assistant);
-    conv.updatedAt = nowISO();
-    if (conv.messages.length > MAX_MESSAGES) {
-      conv.messages = conv.messages.slice(-MAX_MESSAGES);
-    }
-    persist(data);
+    const latest = load();
+    const current = findByID(latest, conv.id);
+    if (!current) return fail(CODES.NOT_FOUND, 'Konuşma artık mevcut değil.');
+    current.messages.push(assistant); current.updatedAt = nowISO(); current.messages = current.messages.slice(-MAX_MESSAGES);
+    persist(latest);
 
     audit.append({
       op: 'chat.send',
@@ -498,7 +538,7 @@ function createChatService(options) {
   }
 
   return {
-    list, get, create, remove, rename, send, preview,
+    list, get, create, remove, rename, send, preview, append,
     paths: { filePath },
     ROLES
   };

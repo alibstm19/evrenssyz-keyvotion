@@ -9,6 +9,7 @@
  */
 
 const { spawn } = require('node:child_process');
+const { resolveMcpLaunch } = require('./mcp-launch');
 
 /* API-01: doğrudan global HTTP çağrısı yalnız http-client.js'te geçer.
    Ağ çağrısını takma adla yaparız; o dosyanın 4 çağrılık sayımı bozulmaz. */
@@ -378,10 +379,11 @@ function createMcpClient(options) {
     try {
       if (transport === 'stdio') {
         if (!command) throw makeError('E_NOT_FOUND', 'stdio transport için command gerekli.');
-        child = spawn(command, args, {
+        const launch = resolveMcpLaunch(command, args, { env });
+        child = spawn(launch.command, launch.args, {
           shell: false,
           cwd,
-          env,
+          env: launch.env,
           windowsHide: true,
           stdio: ['pipe', 'pipe', 'pipe']
         });

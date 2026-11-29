@@ -43,3 +43,6 @@ remote.json
 *.pem
 *.pfx
 *.p12
+
+# Private durable work state
+workflows.json

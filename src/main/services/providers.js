@@ -312,7 +312,7 @@ function createProvidersService(options) {
     return { keys: healthy.length ? healthy : keys, skipped: cooling.length && !healthy.length ? 0 : cooling.length, cooling };
   }
 
-  async function attempt(provider, key, { method = 'GET', pathName = '/models', body = null, timeoutMs = null } = {}) {
+  async function attempt(provider, key, { method = 'GET', pathName = '/models', body = null, timeoutMs = null, signal = null } = {}) {
     const url = `${provider.baseURL}${pathName.startsWith('/') ? pathName : `/${pathName}`}`;
     /* API-01: dis istek http-client uzerinden. Servis fetch cagirmaz. */
     if (!http || typeof http.requestExternal !== 'function') {
@@ -320,7 +320,7 @@ function createProvidersService(options) {
     }
     /* timeoutMs sohbet icin uzundur (model yaniti yavas olabilir); verilmezse
        http-client kendi varsayilanini kullanir. */
-    const opts = { url, method, apiKey: key, body };
+    const opts = { url, method, apiKey: key, body, signal };
     if (Number.isFinite(timeoutMs) && timeoutMs > 0) opts.timeoutMs = timeoutMs;
     return http.requestExternal(opts);
   }
@@ -359,14 +359,19 @@ function createProvidersService(options) {
     }
 
     const attempts = [];
+    const deadline = Date.now() + (request?.timeoutMs || 60000);
     for (const k of credentials) {
+      if (request?.signal?.aborted) return fail(CODES.CONFLICT, 'İstek durduruldu.');
       if (!k.local && !k.secret) {
         attempts.push({ keyId: k.keyId, mask: k.mask, status: null, reason: 'secret-missing', outcome: 'skip' });
         continue;
       }
       const started = Date.now();
-      const result = await attempt(provider, k.secret, request);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const result = await attempt(provider, k.secret, { ...request, timeoutMs: Math.min(request?.timeoutMs || 30000, remaining) });
       const latency = Date.now() - started;
+      if (request?.signal?.aborted) return fail(CODES.CONFLICT, 'İstek durduruldu.');
 
       attempts.push({
         keyId: k.keyId,
@@ -403,8 +408,8 @@ function createProvidersService(options) {
         });
       }
 
-      if (!shouldSwitch(result)) {
-        return fail(result.status ? fromHttpStatus(result.status) : CODES.SERVER, 'Sağlayıcı isteği reddetti.', {
+      if (request?.noRetry || !shouldSwitch(result)) {
+        return fail(result.status ? fromHttpStatus(result.status) : result.network ? (/timeout|abort/i.test(result.reason || '') ? CODES.TIMEOUT : CODES.OFFLINE) : CODES.SERVER, result.network ? 'Sağlayıcıdan zamanında yanıt alınamadı.' : 'Sağlayıcı isteği reddetti.', {
           status: result.status,
           detail: { providerId: provider.id, attempts, body: result.text ? result.text.slice(0, 200) : null }
         });
@@ -413,7 +418,9 @@ function createProvidersService(options) {
       if (!k.local) coolDown(k.keyId, result.network ? (result.reason || 'network') : `http-${result.status}`, RETRY_WINDOW_MS);
     }
 
-    return fail(CODES.RATE_LIMIT, 'Tüm API anahtarları tükendi.', {
+    const last = attempts.at(-1);
+    const finalCode = last?.status === 429 ? CODES.RATE_LIMIT : last?.status === 401 || last?.status === 403 ? CODES.UNAUTHORIZED : last?.status === null ? (/timeout|abort/i.test(last.reason || '') ? CODES.TIMEOUT : CODES.OFFLINE) : CODES.SERVER;
+    return fail(finalCode, finalCode === CODES.RATE_LIMIT ? 'Model sağlayıcısının istek sınırına ulaşıldı.' : finalCode === CODES.TIMEOUT ? 'Model zamanında yanıt vermedi.' : 'Model bağlantısından yanıt alınamadı.', {
       detail: {
         providerId: provider.id,
         tried: attempts.map((a) => ({ mask: a.mask, status: a.status, reason: a.reason, keyId: a.keyId })),
@@ -495,7 +502,7 @@ function createProvidersService(options) {
     for (const m of CHAT_PREFERENCE) {
       if (models.includes(m)) return m;
     }
-    return null;
+    return models.find(m => !/image|dall-e|flux|asr|tts|vox|whisper|speech|embed|rerank|video/i.test(m)) || null;
   }
 
   function pickAudioModel(provider, preferred) {
@@ -540,7 +547,7 @@ function createProvidersService(options) {
       pathName: '/chat/completions',
       body,
       rawBody: true,
-      timeoutMs: p.timeoutMs || 90000
+      timeoutMs: p.timeoutMs || 90000, signal: p.signal
     });
     if (!res.ok) return res;
     let parsed = null;
@@ -617,7 +624,9 @@ function createProvidersService(options) {
       }
       coolDown(k.id, result.network ? (result.reason || 'network') : `http-${result.status}`, RETRY_WINDOW_MS);
     }
-    return fail(CODES.RATE_LIMIT, 'Tüm API anahtarları tükendi.', {
+    const last = attempts.at(-1);
+    const finalCode = last?.status === 429 ? CODES.RATE_LIMIT : last?.status === 401 || last?.status === 403 ? CODES.UNAUTHORIZED : last?.status === null ? (/timeout|abort/i.test(last.reason || '') ? CODES.TIMEOUT : CODES.OFFLINE) : CODES.SERVER;
+    return fail(finalCode, finalCode === CODES.RATE_LIMIT ? 'Model sağlayıcısının istek sınırına ulaşıldı.' : finalCode === CODES.TIMEOUT ? 'Model zamanında yanıt vermedi.' : 'Model bağlantısından yanıt alınamadı.', {
       detail: { providerId: provider.id, attempts }
     });
   }
@@ -712,7 +721,46 @@ function createProvidersService(options) {
     };
   }
 
+  function imageCapabilities(providerId) {
+    const all = loadProviders().providers.filter(p => p.enabled !== false);
+    const candidates = [(providerId && findProvider(providerId)) || defaultProvider(), ...all].filter(Boolean);
+    for (const provider of candidates) {
+      if (provider.enabled === false) continue;
+      const model = provider.models?.find(m => /gpt-image|chatgpt-image|dall-e|flux|imagen|seedream|qwen-image/i.test(m));
+      if (model) return { available: true, providerId: provider.id, model };
+    }
+    return { available: false, providerId: null, model: null };
+  }
+
+  async function generateImage(input) {
+    const cap = imageCapabilities(input?.providerId);
+    if (!cap.available) return fail(CODES.NOT_FOUND, 'Bağlı sağlayıcıda görsel üretim modeli bulunamadı. Sağlayıcılar’dan görsel destekli bir model bağlamalısın. Henüz görsel üretilmedi.');
+    const body = { model: cap.model, prompt: String(input.prompt || '').slice(0, 8000), n: 1, size: '1024x1024' };
+    if (!/gpt-image|chatgpt-image/.test(cap.model)) body.response_format = 'b64_json';
+    const signal = input.signal ? AbortSignal.any([input.signal, AbortSignal.timeout(90000)]) : AbortSignal.timeout(90000);
+    const res = await runRequest(cap.providerId, { method: 'POST', pathName: '/images/generations', body, rawBody: true, timeoutMs: 90000, noRetry: true, signal });
+    if (!res.ok) return res;
+    let parsed;
+    try { parsed = JSON.parse(res.data.body); } catch { return fail(CODES.PARSE, 'Görsel yanıtı okunamadı.'); }
+    const image = parsed.data?.[0];
+    if (typeof image?.b64_json === 'string' && image.b64_json.length <= 35000000) return ok({ base64: image.b64_json, model: cap.model });
+    if (typeof image?.url === 'string' && http?.downloadToFile) {
+      const provider = findProvider(cap.providerId);
+      const host = new URL(provider.baseURL).hostname;
+      const temp = path.join(baseDir, 'image-' + makeId('download') + '.tmp');
+      try {
+        fs.mkdirSync(baseDir, { recursive: true });
+        const download = await http.downloadToFile({ url: image.url, destPath: temp, maxBytes: 25000000, signal,
+          allowedHosts: [host, 'blob.core.windows.net', 'replicate.delivery'], allowInsecureLoopback: isLoopbackBaseURL(provider.baseURL) });
+        if (!download.ok) return download;
+        return ok({ base64: fs.readFileSync(temp).toString('base64'), model: cap.model });
+      } finally { try { fs.unlinkSync(temp); } catch { /* no temporary file */ } }
+    }
+    return fail(CODES.PARSE, 'Sağlayıcı kullanılabilir bir görsel döndürmedi. İş tamamlanmış sayılmadı.');
+  }
+
   return {
+    imageCapabilities, generateImage,
     list,
     save,
     addKey,

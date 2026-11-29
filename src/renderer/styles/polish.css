@@ -315,3 +315,25 @@ article.kv-card[data-state="idle"],
 :root .kv-desk__composer .kv-button { min-width: 88px; }
 :root [data-screen="team"] .kv-promo-banner { margin-bottom: 16px; }
 @media (max-width: 1100px) { :root [data-screen="team"] .kv-desk { grid-template-columns: 1fr; } }
+
+.kv-work__heading { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin:12px 0; }
+.kv-work__heading h2 { font-size:17px; margin:0; }
+.kv-work__card { border:1px solid var(--kv-border); border-left:3px solid var(--kv-accent); background:var(--kv-bg-elev-1); border-radius:14px; padding:20px; margin-bottom:16px; }
+.kv-work__title { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; }
+.kv-work__title h3 { margin:0; font-size:16px; max-width:75ch; }
+.kv-work__title strong { color:var(--kv-accent); white-space:nowrap; font-size:12px; }
+.kv-work__detail { line-height:1.75; margin:16px 0; }
+.kv-work__steps { list-style:none; padding:0; display:flex; flex-wrap:wrap; gap:10px; }
+.kv-work__steps li { font-size:12px; padding:10px; background:var(--kv-bg-elev-2); border-radius:8px; color:var(--kv-fg-muted); }
+.kv-work__steps [data-state="running"], .kv-work__steps [data-state="completed"] { color:var(--kv-accent); }
+.kv-work__controls { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.kv-work__handoffs { margin-top:16px; border-top:1px solid var(--kv-border); padding-top:12px; }
+.kv-work__handoffs summary { cursor:pointer; color:var(--kv-fg-muted); }
+.kv-work__handoffs p { font-size:12px; line-height:1.7; white-space:pre-wrap; }
+.kv-work__outputs { font-size:13px; line-height:1.8; }
+.kv-work--chat { flex:0 0 auto; max-height:260px; overflow:auto; padding:0 14px; }
+.kv-work__past { border:1px solid var(--kv-border); border-radius:10px; margin:8px 0; padding:12px; }
+.kv-work__past > summary { cursor:pointer; color:var(--kv-fg-muted); font-size:13px; line-height:1.5; }
+.kv-work__past > .kv-work__card { margin:12px 0 0; }
+:root [data-screen="team"]:has([data-work-state="running"]) .kv-promo-banner { display:none; }
+:root .kv-preset { max-width:none; margin:0; }

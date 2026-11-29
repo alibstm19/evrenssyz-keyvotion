@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const PRIVATE_NAME = /^(conversations\.json|providers\.json|projects\.json|planner\.json|teams\.json|audit\.jsonl|config\.json|remote\.json|secrets\.bin|keys\.bin|credentials\.json|credentials\.ini|id_rsa|id_ed25519)$/i;
+const PRIVATE_NAME = /^(workflows\.json|conversations\.json|providers\.json|projects\.json|planner\.json|teams\.json|audit\.jsonl|config\.json|remote\.json|secrets\.bin|keys\.bin|credentials\.json|credentials\.ini|id_rsa|id_ed25519)$/i;
 const PRIVATE_EXT = /\.(log|sqlite(?:3)?(?:-wal|-shm)?|db|pem|pfx|p12)$/i;
 const TEXT_EXT = /\.(md|txt|js|mjs|cjs|ts|json|jsonl|html|css|yml|yaml|ps1|cmd|ini|toml)$/i;
 const TOKENS = /(?:github_pat_[A-Za-z0-9_]{40,}|gh[pousr]_[A-Za-z0-9]{30,}|sk-(?:(?:proj|live|ant)-)?[A-Za-z0-9_-]{25,}|AIza[A-Za-z0-9_-]{35}|xox[baprs]-[A-Za-z0-9-]{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----)/;

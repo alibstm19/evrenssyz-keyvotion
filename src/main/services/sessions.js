@@ -69,7 +69,8 @@ function mapSession(raw, context) {
     code: rosterEntry ? rosterEntry.code : null,
     model: providerID && modelID ? `${providerID}/${modelID}` : null,
     tokenTotal,
-    task: null
+    task: typeof raw.task === 'string' ? raw.task : null,
+    stage: typeof raw.stage === 'string' ? raw.stage : null
   };
 }
 

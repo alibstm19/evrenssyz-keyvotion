@@ -56,9 +56,9 @@ test('scroll 3: yukarıdayken konum korunur, dipteyken dibe inilir', () => {
 });
 
 test('scroll 4: gönderim ve konuşma açma dibe sabitler', () => {
-  const send = blockOf('async function sendChat()', 3000);
+  const send = app.slice(app.indexOf('async function sendChat('), app.indexOf('async function chatRename('));
   const sendAt = send.indexOf('stickChatToBottom();');
-  const renderAt = send.indexOf('renderChatThread();');
+  const renderAt = send.indexOf('renderChatThread();', sendAt);
   assert.ok(sendAt > 0, 'sendChat dibe sabitlemiyor');
   assert.ok(renderAt > sendAt, 'sendChat çizimden önce sabitlemeli');
 

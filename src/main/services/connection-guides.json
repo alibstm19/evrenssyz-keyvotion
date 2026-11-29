@@ -1,0 +1,11 @@
+{
+  "github": {
+    "tokenFields": [{
+      "key": "token", "label": "GitHub erişim anahtarı", "secret": true, "required": true,
+      "placeholder": "GitHub’dan oluşturduğun erişim anahtarı",
+      "hint": "Anahtar yalnız bilgisayarında şifreli saklanır.",
+      "howToGet": "1) GitHub erişim anahtarı sayfasını aç 2) Yalnız gerekli depolara okuma izni vererek bir anahtar oluştur 3) Anahtarı aşağıya yapıştır ve Bağlan’a bas",
+      "url": "https://github.com/settings/personal-access-tokens"
+    }]
+  }
+}

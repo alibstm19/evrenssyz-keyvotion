@@ -248,3 +248,7 @@ kuralları ve dört kapı isteğe bağlı değildir. Lütfen
 12 konulu etkileşimli rehber, genişletilmiş Votion masaüstü komutları, otomatik yerel motor ve ikonlu Windows kurulum sihirbazı. [Sürüm notları ve sınırlar](docs/preview-release.md). Windows paketleme öncesi `npm ci --prefix tools` ile yalnız derlemede kullanılan ikon aracını kurun.
 
 Yerel Keyvotion motoru OpenCode’un otonom kodlama araçlarının yerine geçmez; model yanıtları için sağlayıcı bağlantısı gerekir.
+
+## 3.7 Preview — gerçek çalışma takibi
+
+Liderden verilen üretim isteği artık kalıcı planlama, dosya/görsel üretimi ve çıktı kontrolü adımlarına bağlanır. Sohbet, ekip, pano ve raporlar aynı çalışma kaydını gösterir. Durdurulan veya uygulama kapanınca kesilen işler Devam et ile sürdürülür. [Kurulum ve kapsam](docs/preview-release.md).

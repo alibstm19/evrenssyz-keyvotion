@@ -284,6 +284,7 @@
         </div>
       </div>
 
+      <div data-work-center="team" hidden></div>
       <!-- ---------- LİDER MASASI (T6-5): liderle konuş + ekibi izle ---------- -->
       <div class="kv-promo-banner" data-promo-region>
         <div class="kv-promo-banner__copy">
@@ -413,6 +414,7 @@
 
     <!-- ---------- GÖREV PANOSU ---------- -->
     <section data-screen="board" aria-labelledby="screen-title" hidden>
+      <div data-work-center="board" hidden></div>
       <div class="kv-promo-banner" data-promo-region>
         <div class="kv-promo-banner__copy">
           <h2>Görevler tek bakışta</h2>
@@ -459,6 +461,7 @@
 
     <!-- ---------- RAPOR MERKEZİ ---------- -->
     <section data-screen="reports" aria-labelledby="screen-title" hidden>
+      <div data-work-center="reports" hidden></div>
       <div class="kv-toolbar">
         <div class="kv-toolbar__group">
           <select class="kv-input" data-field="report-role" aria-label="Rapor rolü"><option value="">Tüm roller</option></select>
@@ -862,7 +865,8 @@
             </div>
           </header>
 
-          <div class="kv-chat" data-chat-thread>
+          <div data-work-center="chat" class="kv-work--chat" hidden></div>
+      <div class="kv-chat" data-chat-thread>
             <div class="kv-chat__empty">
               <div class="kv-chat__empty-art" aria-hidden="true">✦</div>
               <p><strong>Doğrudan modele yazın.</strong><br>
@@ -885,6 +889,7 @@
               </button>
             </div>
             <div class="kv-composer__meta">
+              <button class="kv-button kv-button--ghost kv-button--sm" type="button" data-action="chat-work-send" title="Yazdığın isteği bir çalışma olarak başlat">Ekiple çalış</button>
               <span class="kv-muted kv-mono" data-field="chat-counter">0 / 8000</span>
               <span class="kv-muted" data-field="chat-draft-note" hidden>Taslak kaydedildi</span>
               <span class="kv-muted" data-field="chat-context-hint">hafıza: —</span>
@@ -1892,7 +1897,7 @@
     <span class="kv-row"><i class="kv-dot" data-status-dot></i><span data-field="status-connection">bağlanıyor</span></span>
     <span class="kv-mono" data-field="status-sessions">0 seans</span>
     <span class="kv-mono" data-field="status-events">olay: 0</span>
-    <span class="kv-mono" data-field="status-version">v3.6.0</span>
+    <span class="kv-mono" data-field="status-version">v3.7.0</span>
   </footer>
 
   <!-- ============ KOMUT PALETİ ============ -->

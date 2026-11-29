@@ -51,7 +51,7 @@ test('draft 3: dönüşte ve yenilemede geri yüklenir, yazarken ezilmez', () =>
 });
 
 test('draft 4: gönderilemeyen metin kutuda kalır, taslak korunur', () => {
-  const start = app.indexOf('async function sendChat()');
+  const start = app.indexOf('async function sendChat(');
   const block = app.slice(start, app.indexOf('async function chatRename', start));
   assert.match(block, /saveChatDraft\(''\)/, 'gönderimden sonra taslak temizlenmiyor');
   assert.match(block, /saveChatDraft\(ta \? ta\.value : ''\)/, 'hata yolunda taslak geri konmuyor');

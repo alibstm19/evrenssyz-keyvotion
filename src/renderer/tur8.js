@@ -285,7 +285,7 @@ async function railSend() {
   t8.conv.busy = true;
   t8.conv.startedAt = Date.now();
   renderLiderPane();
-  const res = await ctx.call(ctx.KV.chat.send, { id, content: text, confirmToken: ctx.makeConfirmToken() });
+  const res = await ctx.call(ctx.KV.chat.send, { conversationId: id, text, confirmToken: ctx.makeConfirmToken() });
   t8.conv.busy = false;
   t8.conv.startedAt = 0;
   if (!res.ok) {
@@ -1441,3 +1441,5 @@ export function tur8TourOpen(index = 0) {
   if (tourApi && index) tourApi.open(index);
   return Boolean(tourApi);
 }
+
+export function tur8WorkChanged(id) { if (t8.conv.id === id && !t8.conv.busy) void renderLiderPane(); }

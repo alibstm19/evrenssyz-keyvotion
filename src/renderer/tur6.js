@@ -1017,3 +1017,5 @@ export function tur6VotionPrefill(text) {
   }
   return true;
 }
+
+export function tur6WorkChanged(id) { if (t6.desk.id === id && !t6.desk.busy) void deskOpen(id); }

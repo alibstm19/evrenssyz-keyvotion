@@ -22,9 +22,10 @@ function createLocalEngine({ baseDir, providers, getProjectDir }) {
   let startup = null;
   const streams = new Set();
   const jobs = new Map();
+  const activities = new Map();
   const dedupe = new Map();
   const sameProject = (s, directory) => s.location?.directory === directory;
-  const publicSession = s => { const { messages, ...meta } = s; return meta; };
+  const publicSession = s => { const { messages, ...meta } = s; return { ...meta, task: activities.get(s.id)?.title || null, stage: activities.get(s.id)?.stage || null }; };
   function persist() {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = file + '.tmp';
@@ -96,7 +97,8 @@ function createLocalEngine({ baseDir, providers, getProjectDir }) {
       const url = new URL(req.url, 'http://127.0.0.1');
       const route = url.pathname;
       const method = req.method;
-      const directory = String(req.headers['x-opencode-directory'] || getProjectDir());
+      const rawDirectory = String(req.headers['x-opencode-directory'] || getProjectDir());
+      const directory = req.headers['x-keyvotion-directory-encoding'] === 'uri' ? decodeURIComponent(rawDirectory) : rawDirectory;
       if (method === 'GET' && route === '/api/info') { send(200, { version: '2.2.0', engine: 'keyvotion-local', engineVersion: '1.0.0', capabilities: ['sessions', 'chat', 'events'], limitations: ['no-autonomous-file-or-shell-tools'] }); return; }
       if (method === 'GET' && route === '/api/event') {
         if (streams.size >= 8) { send(429, { error: 'Çok fazla olay bağlantısı.' }); return; }
@@ -104,7 +106,7 @@ function createLocalEngine({ baseDir, providers, getProjectDir }) {
         res.write('event: server.connected\ndata: {}\n\n'); streams.add(res);
         req.once('close', () => streams.delete(res)); return;
       }
-      if (method === 'GET' && route === '/api/session/active') { send(200, { data: Object.fromEntries([...jobs.keys()].filter(id => sessions.some(s => s.id === id && sameProject(s, directory))).map(id => [id, true])) }); return; }
+      if (method === 'GET' && route === '/api/session/active') { send(200, { data: Object.fromEntries([...new Set([...jobs.keys(), ...activities.keys()])].filter(id => sessions.some(s => s.id === id && sameProject(s, directory))).map(id => [id, true])) }); return; }
       if (method === 'GET' && route === '/api/model') {
         const result = providers.list();
         const data = (result.data?.providers || []).filter(p => p.enabled !== false).flatMap(p => (p.models || []).map(m => ({ id: typeof m === 'string' ? m : m.id, name: typeof m === 'string' ? m : m.name, providerID: p.id })));
@@ -182,6 +184,6 @@ function createLocalEngine({ baseDir, providers, getProjectDir }) {
     if (instance) await new Promise(resolve => { instance.close(resolve); instance.closeAllConnections?.(); });
     secret = '';
   }
-  return { start, stop, isRunning: () => Boolean(server?.listening) };
+  return { start, stop, activity: (id, value) => { if (value) activities.set(id, value); else activities.delete(id); event(value ? 'session.execution.started' : 'session.idle', id); }, isRunning: () => Boolean(server?.listening) };
 }
 module.exports = { createLocalEngine };

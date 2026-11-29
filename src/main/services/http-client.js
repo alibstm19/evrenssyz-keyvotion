@@ -95,7 +95,10 @@ function createHttpClient(deps) {
       authorization: makeAuthHeader(password),
       accept: 'application/json'
     };
-    if (projectDir) headers['x-opencode-directory'] = projectDir;
+    if (projectDir) {
+      headers['x-opencode-directory'] = /[^\x00-\xff]/.test(projectDir) ? encodeURIComponent(projectDir) : projectDir;
+      if (/[^\x00-\xff]/.test(projectDir)) headers['x-keyvotion-directory-encoding'] = 'uri';
+    }
     if (options.body !== undefined) headers['content-type'] = 'application/json';
     if (options.idempotencyKey) headers['x-idempotency-key'] = options.idempotencyKey;
     if (options.headers) Object.assign(headers, options.headers);
@@ -166,7 +169,10 @@ function createHttpClient(deps) {
         authorization: makeAuthHeader(password),
         accept: 'text/event-stream'
       };
-      if (config.projectDir) headers['x-opencode-directory'] = config.projectDir;
+      if (config.projectDir) {
+        headers['x-opencode-directory'] = /[^\x00-\xff]/.test(config.projectDir) ? encodeURIComponent(config.projectDir) : config.projectDir;
+        if (/[^\x00-\xff]/.test(config.projectDir)) headers['x-keyvotion-directory-encoding'] = 'uri';
+      }
 
       // Baglanti zaman asimi yalniz BASLIKLAR icin; akis kesilmez.
       const controller = new AbortController();
@@ -230,6 +236,9 @@ function createHttpClient(deps) {
       }
 
       const controller = new AbortController();
+      const abort = () => controller.abort();
+      if (opts.signal?.aborted) controller.abort();
+      else opts.signal?.addEventListener('abort', abort, { once: true });
       const timer = setTimeout(
         () => controller.abort(),
         opts.timeoutMs || DEFAULT_TIMEOUT_MS
@@ -266,10 +275,11 @@ function createHttpClient(deps) {
           ok: false,
           text: '',
           network: true,
-          reason: error && error.name === 'AbortError' ? 'timeout' : 'network'
+          reason: error && (error.name === 'AbortError' || error.name === 'TimeoutError') ? 'timeout' : 'network'
         };
       } finally {
         clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', abort);
       }
     },
 
@@ -328,7 +338,7 @@ function createHttpClient(deps) {
         return {
           ...empty,
           network: true,
-          reason: error && error.name === 'AbortError' ? 'timeout' : 'network'
+          reason: error && (error.name === 'AbortError' || error.name === 'TimeoutError') ? 'timeout' : 'network'
         };
       } finally {
         clearTimeout(timer);
@@ -440,6 +450,7 @@ function createHttpClient(deps) {
           ? baseBytes + contentLength
           : null;
 
+        if (Number.isFinite(opts.maxBytes) && totalBytes !== null && totalBytes > opts.maxBytes) return netFail('E_BAD_REQUEST', 'İndirilen dosya boyut sınırını aşıyor.');
         fd = fs.openSync(destPath, resumed ? 'a' : 'w');
         const reader = response.body.getReader();
         let receivedBytes = baseBytes;
@@ -450,6 +461,7 @@ function createHttpClient(deps) {
           if (chunk.done) break;
           const value = chunk.value;
           if (value && value.length) {
+            if (Number.isFinite(opts.maxBytes) && receivedBytes + value.length > opts.maxBytes) { controller.abort(); return netFail('E_BAD_REQUEST', 'İndirilen dosya boyut sınırını aşıyor.'); }
             fs.writeSync(fd, Buffer.from(value));
             receivedBytes += value.length;
             armIdle();
